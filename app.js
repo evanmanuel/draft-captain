@@ -25,14 +25,14 @@ const rankPills = () => seg('rank', RANKS.map(r => [r, (r === S.rank ? mi('milit
 const green = i => `color-mix(in srgb, var(--good) ${100 - i * 10}%, var(--line))`;
 
 function mapArt(cls = 'bg') {
-  const trees = [[24, 36], [33, 28], [30, 46], [46, 30], [20, 74], [36, 72], [36, 84], [70, 74], [76, 84], [66, 54], [84, 36], [74, 20], [54, 18], [70, 34], [54, 66], [84, 78], [16, 22], [22, 16]];
-  return `<svg class="${cls}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#4fb3a0" d="M0 0h100v100H0z"/><path fill="#3f9f8e" d="M0 0h100L0 100z"/><path d="M-4-4Q30 40 50 50T104 104" fill="none" stroke="#2b7fb8" stroke-width="11"/><path d="M-4-4Q30 40 50 50T104 104" fill="none" stroke="#57b4e6" stroke-width="7"/>
-  <g fill="none" stroke="#2f8274" stroke-width="9" stroke-linejoin="round"><path d="M9 91V14q0-5 5-5h77"/><path d="M9 91h77q5 0 5-5V9"/><path d="M9 91L91 9"/></g><g fill="none" stroke="#f0dfb2" stroke-width="7" stroke-linejoin="round"><path d="M9 91V14q0-5 5-5h77"/><path d="M9 91h77q5 0 5-5V9"/><path d="M9 91L91 9"/></g>
-  ${trees.map(([x, y]) => `<ellipse cx="${x + 1}" cy="${y + 2}" rx="4.4" ry="2.6" fill="#2a7567"/><circle cx="${x}" cy="${y}" r="3.6" fill="#23876a"/><circle cx="${x - 1}" cy="${y - 1}" r="1.9" fill="#4bb487"/>`).join('')}
-  ${[[9, 62], [9, 78], [24, 76], [34, 66], [24, 91], [42, 91]].map(([x, y]) => tower(x, y, '#1c4fd6') + tower(y, x, '#c2410c')).join('')}
-  <circle cx="9" cy="91" r="8" fill="#173f9f"/><circle cx="9" cy="90" r="5" fill="#8fb0ff"/><circle cx="91" cy="9" r="8" fill="#8f2f08"/><circle cx="91" cy="8" r="5" fill="#ffb48a"/></svg>`;
+  const dots = (a, r, attr) => a.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" ${attr}/>`).join(''), river = 'M-10-10C90 90 130 170 200 200S310 310 410 410';
+  const bush = [[96, 96, 24], [152, 84, 18], [88, 168, 20], [304, 304, 24], [248, 316, 18], [312, 232, 20], [238, 148, 22], [162, 252, 22]];
+  const towers = [[46, 250], [46, 145], [150, 354], [255, 354], [122, 278], [164, 236]];
+  return `<svg class="${cls}" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#18343c" d="M0 0h400v400H0z"/>${bush.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#1e444d"/>`).join('')}
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${river}" stroke="#22557a" stroke-width="44"/><path d="${river}" stroke="#2f6e9c" stroke-width="26" opacity=".7"/><g stroke="#c7b68c" stroke-width="21" opacity=".88"><path d="M46 354V56q0-10 10-10h288q10 0 10 10v288q0 10-10 10H56L344 56"/></g></g>
+  ${dots(towers, 6, 'fill="#0566d9" stroke="#eef0ff" stroke-width="1.5"')}${dots(towers.map(([x, y]) => [400 - x, 400 - y]), 6, 'fill="#930013" stroke="#ffdad7" stroke-width="1.5"')}
+  ${dots([[46, 354]], 24, 'fill="#0566d9" stroke="#adc6ff" stroke-width="4"')}${dots([[46, 354]], 11, 'fill="#adc6ff"')}${dots([[354, 46]], 24, 'fill="#930013" stroke="#ffb3ad" stroke-width="4"')}${dots([[354, 46]], 11, 'fill="#ffb3ad"')}</svg>`;
 }
-const tower = (x, y, c) => `<path d="M${x - 2} ${y + 2}l.6-5h2.8l.6 5z" fill="${c}"/><circle cx="${x}" cy="${y - 3}" r="1.7" fill="#fff"/>`;
 
 /* shared pieces */
 const slot = (v, s, on, empty, tag, label) => `<button class="slot ${s ? 'full' : ''} ${on ? 'on' : ''}" data-a="slot" data-v="${v}" aria-label="${label}">${s ? icon(s, !tag) + `<span>${nm(s)}</span>${tag ? `<small>${tag}</small>` : ''}` : empty}</button>`;
@@ -83,10 +83,11 @@ const V = {
     ${w ? heroGrid('take', s => allBans().includes(s) || allPicks().includes(s)) : ''}`;
   },
   plan: () => {
-    const p = D().picks, L = lanes();
-    return `<div class="row between"><h2>${t('plan')}</h2><div class="row"><button class="btn" data-a="go" data-v="picks">${t('back')}</button><button class="btn" data-a="start">${t('reset')}</button></div></div>
-    <section class="stack"><div class="map" id="map">${mapArt()}${['ours', 'theirs'].flatMap(w => p[w].map(s => { const [x, y] = spot(w, L[id(s)]); return `<button class="tok ${w} ${s === sel ? 'sel' : ''}" data-tok="${s}" data-w="${w}" style="left:${x}%;top:${y}%" aria-label="${nm(s)}, ${LANE_NAME[L[id(s)]]}">${icon(s)}<span>${nm(s)}</span></button>`; })).join('')}</div><p class="dim">${t('mapHint')}</p></section>
-    <section class="stack"><p class="dim">${t('fightHint')}</p><div class="card fight"><h3 class="us">${t('ours')}</h3>${five('ours')}<svg class="lines" id="lines" role="img" aria-label="${t('good')} / ${t('bad')}"></svg>${five('theirs')}<h3 class="them">${t('theirs')}</h3></div>${sel ? `<p class="dim"><span class="g">${t('good')}</span> · <span class="b">${t('bad')}</span> · ${t('even')}. ${t('dashed')}.</p>` : ''}</section><section class="box tips" id="detail"><h2>${mi('lightbulb')}${t('tips')}</h2>${sel ? detail(L) : `<p class="dim">${t('noTip')}</p>`}</section>`;
+    const L = lanes(), tag = w => sel && sideOf(sel) === w ? `<span class="num g">${nm(sel)} · ${LANE_NAME[L[id(sel)]]}</span>` : '', head = w => `<h3><i></i>${t(w)}</h3>`;
+    return `<div class="row between"><h2>${t('plan')}</h2><span class="num g">${t('ready')}</span></div>
+    <section class="stack"><div class="map" id="map">${mapArt()}${['ours', 'theirs'].flatMap(w => D().picks[w].map(s => { const [x, y] = spot(w, L[id(s)]); return `<button class="tok ${w} ${s === sel ? 'sel' : ''}" data-tok="${s}" data-w="${w}" style="left:${x}%;top:${y}%" aria-label="${nm(s)}, ${LANE_NAME[L[id(s)]]}">${icon(s)}<span>${nm(s)}</span></button>`; })).join('')}</div><p class="dim sm">${t('mapHint')}</p><p class="dim sm">${t('fightHint')}</p></section>
+    <section class="stack"><div class="fight"><div class="side ours"><div class="row between">${head('ours')}${tag('ours')}</div>${five('ours', L)}</div><svg class="lines" id="lines" role="img" aria-label="${t('good')} / ${t('bad')}"></svg><div class="side theirs">${five('theirs', L)}<div class="row between">${head('theirs')}${tag('theirs') || `<span class="dim sm">${t('switchHint')}</span>`}</div></div></div><p class="row legend sm"><span class="g">${t('good')}</span><span class="b">${t('bad')}</span><span class="dim">${t('even')}</span><span class="dim">${t('dashed')}</span></p></section>
+    <section class="box tips" id="detail">${sel ? detail(L) : `<h2>${mi('lightbulb')}${t('tips')}</h2><p class="dim">${t('noTip')}</p>`}</section>`;
   },
   setup: () => {
     const c = S.setup || FILE_SETUP, k = edit.kind, key = k === 'hero' ? edit.a : k === 'counter' ? pairKey(edit.a, edit.b) : mateKey(edit.a, edit.b), v = c[k][key] || 0, base = createEngine(H), a = id(edit.a), b = id(edit.b);
@@ -107,36 +108,40 @@ function fixes(w) {
   return x;
 }
 const lanes = () => ({ ...E.assignLanes(ids(D().picks.ours), fixes('ours')), ...E.assignLanes(ids(D().picks.theirs), fixes('theirs')) });
-const SPOT = { Exp: [10, 40], Jungle: [22, 61], Mid: [43, 59], Roam: [45, 80], Gold: [68, 87] };
-const spot = (w, l) => w === 'ours' ? SPOT[l] : [SPOT[l][1], SPOT[l][0]];
-const five = w => `<div class="five ${w}">${D().picks[w].map(s => `<button data-a="sel" data-v="${s}" aria-pressed="${s === sel}">${icon(s)}<span>${nm(s)}</span></button>`).join('')}</div>`;
+const SPOT = { ours: { Exp: [11, 40], Jungle: [21, 59], Mid: [44, 56], Roam: [46, 78], Gold: [69, 89] }, theirs: { Exp: [44, 12], Jungle: [63, 20], Mid: [62, 42], Roam: [82, 48], Gold: [87, 67] } };
+const spot = (w, l) => SPOT[w][l];
+// Both rows run in lane order, so lane opponents face each other.
+const inLanes = (w, L) => SLOTS.map(l => D().picks[w].find(s => L[id(s)] === l));
+const five = (w, L) => `<div class="five">${inLanes(w, L).map(s => { const f = sel && sideOf(sel) !== w && fight(s); return `<button class="${f && f.real && Math.abs(f.score) >= E.EVEN ? (f.score > 0 ? 'win' : 'lose') : ''}" data-a="sel" data-v="${s}" aria-pressed="${s === sel}">${icon(s)}<span>${nm(s)}</span></button>`; }).join('')}</div>`;
+// The selected hero against one on the other side, always scored for our hero.
+const fight = o => sideOf(sel) === 'ours' ? E.matchup(S.rank, id(sel), id(o)) : E.matchup(S.rank, id(o), id(sel));
 const sideOf = s => D().picks.ours.includes(s) ? 'ours' : 'theirs';
 function detail(L) {
-  const p = D().picks, w = sideOf(sel), me = id(sel), laneSel = `<label>${t('laneOf')}<select id="ln">${SLOTS.map(l => `<option value="${l}" ${L[me] === l ? 'selected' : ''}>${LANE_NAME[l]}</option>`).join('')}</select></label>`;
-  const head = x => `<div class="row between"><div class="row">${icon(sel)}<h3>${x}</h3></div>${laneSel}</div>`;
+  const p = D().picks, w = sideOf(sel), me = id(sel);
+  const head = x => `<div class="tiphead">${icon(sel)}<div><h2>${x}</h2><p class="sm">${t('tips')}</p></div><select id="ln" aria-label="${t('laneOf')}">${SLOTS.map(l => `<option value="${l}" ${L[me] === l ? 'selected' : ''}>${LANE_NAME[l]}</option>`).join('')}</select></div>`;
   if (w === 'theirs') {
     const f = ids(p.ours).map(o => ({ o, ...E.matchup(S.rank, o, me) })).sort((a, b) => b.score - a.score), best = f.filter(x => x.score >= E.EVEN), worst = f.filter(x => x.score <= -E.EVEN).reverse();
     return head(t('beat', { x: hero(sel).name })) + `<p>${best.length ? t('bestAnswer', { x: names(best.map(x => x.o)) }) : t('noAnswer')}</p>${worst.length ? `<p>${t('keepAway', { x: names(worst.map(x => x.o)) })}</p>` : ''}`;
   }
   const g = E.plan(S.rank, me, L, ids(p.ours), ids(p.theirs)), N = i => i === undefined ? '' : H[i].name, v = { r: N(g.rival), k: N(g.kill.id), c: N(g.carry), d: names(g.divers) }, lk = { ...v, k: N(g.lateKill.id) };
   const early = g.lane === 'Roam' ? (g.guard ? 'protect' : 'gankR') : g.lane === 'Jungle' ? 'gank' : g.face >= E.EVEN ? 'tower' : g.face <= -E.EVEN ? 'safe' : 'farm', mid = g.guard ? 'protect' : g.push ? 'tower' : 'turtle', late = g.guard ? 'protect' : g.lane === 'Gold' ? 'behind' : hero(sel).spec.includes('Push') ? 'tower' : 'lord';
-  const ph = (n, goal, text, k) => `<div class="phase"><h3>${t(n)}</h3><div><b>${t('g_' + goal.replace('gankR', 'gank'), { x: v.c })}</b><p>${text}</p><p class="g">${t('killFirst', { x: k })}</p></div></div>`;
+  const ph = (n, goal, text, k) => `<div class="phase"><div class="row between"><b class="gold">${t(n)} · ${t('g_' + goal.replace('gankR', 'gank'), { x: v.c })}</b><span class="num g">${t('killFirst', { x: k })}</span></div><p class="dim">${text}</p></div>`;
   const ek = ['tower', 'farm'].includes(early) ? v.r : v.k;
   return head(nm(sel)) + (g.avoid ? `<p class="b">${t('careful', { x: N(g.avoid.id) })}</p>` : '') + ph('early', early, t('e_' + early, v), ek) + ph('mid', mid, t('m_' + mid, v), v.k) + ph('late', late, t('l_' + late, lk), lk.k) +
-    `<h3>${t('items')}</h3><div>${g.items.core.map(x => `<div class="item"><b>${esc(x)}</b><small>${t('popular')}</small></div>`).join('')}${g.items.add.map(x => `<div class="item"><b>${esc(x.name)}</b><small>${t('w_' + x.why, { x: x.about ? names(x.about) : '' })}</small></div>`).join('')}</div>`;
+    `<div class="phase"><h3>${t('items')}</h3>${g.items.core.map(x => `<div class="item"><b>${esc(x)}</b><small>${t('popular')}</small></div>`).join('')}${g.items.add.map(x => `<div class="item"><b>${esc(x.name)}</b><small class="${x.about ? 'us' : 'gold'}">${t('w_' + x.why, { x: x.about ? names(x.about) : '' })}</small></div>`).join('')}</div>`;
 }
 function drawLines() {
   const svg = $('#lines'); if (!svg || !sel) return;
-  const W = svg.clientWidth, hh = 110, x = i => W * (i + .5) / 5, w = sideOf(sel), mine = D().picks[w].indexOf(sel);
-  svg.innerHTML = D().picks[other(w)].map((o, i) => {
-    const m = w === 'ours' ? E.matchup(S.rank, id(sel), id(o)) : E.matchup(S.rank, id(o), id(sel)), even = Math.abs(m.score) < E.EVEN, a = w === 'ours' ? [mine, i] : [i, mine];
-    return `<line data-real="${m.real}" data-score="${m.score.toFixed(2)}" x1="${x(a[0])}" y1="4" x2="${x(a[1])}" y2="${hh - 4}" stroke="var(--${even ? 'dim' : m.score > 0 ? 'good' : 'bad'})" stroke-width="${even ? 2 : Math.min(8, 3 + Math.abs(m.score))}" stroke-linecap="round" ${m.real ? '' : 'stroke-dasharray="7 9"'}/>`;
-  }).join('');
+  const box = svg.getBoundingClientRect(), h = box.height, mid = s => { const r = $(`.five [data-v="${s}"]`).getBoundingClientRect(); return (r.left + r.right) / 2 - box.left; }, w = sideOf(sel), x0 = mid(sel);
+  svg.innerHTML = D().picks[other(w)].map(o => {
+    const m = fight(o), even = Math.abs(m.score) < E.EVEN, x = mid(o), [a, b] = w === 'ours' ? [x0, x] : [x, x0];
+    return `<g style="color:var(--${even ? 'dim' : m.score > 0 ? 'good' : 'bad'})"><path data-real="${m.real}" data-score="${m.score.toFixed(2)}" data-from="${a.toFixed(0)}" data-to="${b.toFixed(0)}" d="M${a} 0C${a} ${h * .52} ${b} ${h * .48} ${b} ${h}" fill="none" stroke="currentColor" stroke-width="${even ? 1.75 : Math.min(4.5, 2 + Math.abs(m.score) / 3)}" stroke-linecap="round" ${m.real ? '' : 'stroke-dasharray="6 6"'}/><circle cx="${x}" cy="${w === 'ours' ? h - 3 : 3}" r="3.5" fill="currentColor"/></g>`;
+  }).join('') + `<circle cx="${x0}" cy="${w === 'ours' ? 3 : h - 3}" r="4.5" fill="var(--gold-text)"/>`;
 }
 
 function render(top) {
   document.documentElement.lang = S.lang;
-  $('#top').innerHTML = `<button class="name" data-a="go" data-v="home"><i>${mi('shield')}</i>Draft Captain</button>${['bans', 'picks', 'plan'].includes(S.view) ? `<span class="rank">${t(S.rank === 'glory' ? 'gloryShort' : S.rank)}</span>` : ''}${PUBLIC ? '' : `<button class="chip" data-a="go" data-v="setup"><span>${t('setup')}</span></button>`}<button class="chip" data-a="lang" aria-label="${t('lang')}"><span>${S.lang === 'en' ? 'ID' : 'EN'}</span></button>`;
+  $('#top').innerHTML = `<button class="name" data-a="go" data-v="home"><i>${mi('shield')}</i>Draft Captain</button>${S.view === 'plan' ? `<button class="chip" data-a="go" data-v="picks"><span>${t('back')}</span></button><button class="chip new" data-a="start"><span>${t('reset')}</span></button>` : `${['bans', 'picks'].includes(S.view) ? `<span class="rank">${t(S.rank === 'glory' ? 'gloryShort' : S.rank)}</span>` : ''}${PUBLIC ? '' : `<button class="chip" data-a="go" data-v="setup"><span>${t('setup')}</span></button>`}<button class="chip" data-a="lang" aria-label="${t('lang')}"><span>${S.lang === 'en' ? 'ID' : 'EN'}</span></button>`}`;
   $('#foot').innerHTML = `<p>Data from <a href="https://arena.rone.dev">Rone Arena API</a>. Game data © Moonton. Hero facts: <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>, CC BY-SA.</p><button class="btn" data-a="go" data-v="about">${t('about')}</button>`;
   app.className = S.view; app.innerHTML = V[S.view](); drawLines(); save(); if (top) scrollTo(0, 0);
 }
