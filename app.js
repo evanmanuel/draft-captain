@@ -9,7 +9,7 @@ const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fresh = () => ({ bans: { ours: [], theirs: [] }, picks: { ours: [], theirs: [] }, me: null, laneFix: {}, history: [] });
 let S = { view: 'home', lang: (navigator.language || '').startsWith('id') ? 'id' : 'en', rank: 'mythic', first: 'ours', lane: 'Flex', pref: [], setup: null, draft: fresh() };
-let H = [], E, FILE_SETUP = emptySetup(), side = 'ours', role = '', query = '', forMe = true, sel = null, target = null, targetLane = null, more = false, msg = '';
+let H = [], E, FILE_SETUP = emptySetup(), side = 'ours', role = '', query = '', forMe = true, sel = null, target = null, targetLane = null, more = false, asking = false, msg = '';
 let edit = { kind: 'counter', a: 'layla', b: 'atlas' };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY)); } catch { return null; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode: the draft lasts until reload */ } };
@@ -65,7 +65,7 @@ const V = {
     <section class="stack"><div class="row between"><h3>${t('rank')}</h3>${S.rank === 'glory' ? `<span class="num gold">${t('glory')}</span>` : ''}</div>${rankPills()}</section>
     <section class="stack"><h3>${t('firstPick')}</h3>${seg('first', [['ours', t('oursFirst')], ['theirs', t('theirsFirst')]], S.first)}<p class="dim sm">${t('firstHint')}</p></section>
     <section class="card me"><div class="row between"><div class="row">${mi('person_pin')}<div><h3>${t('profile')}</h3><p class="sm">${t('lane')}: ${S.lane === 'Flex' ? t('flex') : LANE_NAME[S.lane]}</p></div></div><button class="btn" data-a="go" data-v="profile">${t('edit')}</button></div><div class="row"><span class="dim sm">${t('pref')}:</span>${S.pref.length ? S.pref.map(p => `<span class="tag">${nm(p)}</span>`).join('') : `<span class="sm dim">${t('none')}</span>`}</div></section>
-    <div class="${allBans().length + allPicks().length ? 'two' : 'stack'}">${allBans().length + allPicks().length ? `<button class="btn" data-a="resume">${t('resume')}</button>` : ''}<button class="btn main" data-a="start">${mi('swords')}${t('start')}</button></div>`,
+    ${asking ? `<section class="box" role="alert"><p>${t('eraseAsk')}</p><div class="two"><button class="btn" data-a="erase">${t('erase')}</button><button class="btn main" data-a="keep">${t('keep')}</button></div></section>` : `<div class="${allBans().length + allPicks().length ? 'two' : 'stack'}">${allBans().length + allPicks().length ? `<button class="btn" data-a="resume">${t('resume')}</button>` : ''}<button class="btn main" data-a="start">${mi('swords')}${t('start')}</button></div>`}`,
   profile: () => `<h2>${t('profile')}</h2><section class="stack"><h3>${t('lane')}</h3>${seg('lane', [...SLOTS.map(l => [l, LANE_NAME[l], '']), ['Flex', t('flex'), '']], S.lane, 'pills')}</section><section class="stack"><h3>${t('pref')}</h3><p class="dim">${t('prefHint')}</p></section>${heroGrid('pref', () => false, S.pref)}<div class="dock"><button class="btn main" data-a="go" data-v="home">${mi('check_circle')}${t('done')}</button></div>`,
   bans: () => {
     const n = nBans(), b = D().bans, full = b.ours.length >= n && b.theirs.length >= n;
@@ -160,10 +160,13 @@ function cleanSetup(raw) {
 const trimBans = () => { for (const w of ['ours', 'theirs']) D().bans[w].length = Math.min(D().bans[w].length, nBans()); };
 const forget = s => { delete D().laneFix[s]; if (D().me === s) D().me = null; };
 const A = {
-  go(v) { S.view = v; sel = null; msg = ''; query = ''; role = ''; target = targetLane = null; return true; },
+  go(v) { S.view = v; asking = false; sel = null; msg = ''; query = ''; role = ''; target = targetLane = null; return true; },
   more() { more = !more; }, lang() { S.lang = S.lang === 'en' ? 'id' : 'en'; }, rank(v) { S.rank = v; trimBans(); }, first(v) { S.first = v; }, lane(v) { S.lane = v; }, side(v) { side = v; }, role(v) { role = v; }, forme(v) { forMe = !!v; }, kind(v) { edit.kind = v; }, sel(v) { sel = sel === v ? null : v; },
   pref(v) { S.pref = S.pref.includes(v) ? S.pref.filter(x => x !== v) : [...S.pref, v]; },
-  start() { S.draft = fresh(); side = 'ours'; forMe = true; return A.go(nBans() ? 'bans' : 'picks'); },
+  // On Home a saved draft is only replaced after the player agrees. Keep takes Start's place, so a double tap is safe.
+  start() { if (S.view !== 'home' || !(allBans().length + allPicks().length)) return A.erase(); asking = true; requestAnimationFrame(() => $('[data-a=keep]')?.focus()); },
+  keep() { asking = false; },
+  erase() { S.draft = fresh(); side = 'ours'; forMe = true; return A.go(nBans() ? 'bans' : 'picks'); },
   resume() { return A.go(allPicks().length === 10 ? 'plan' : allPicks().length ? 'picks' : 'bans'); },
   take(v) {
     if (S.view === 'bans') { const b = D().bans; if (b[side].length >= nBans() || b[side].includes(v)) return; b[side].push(v); D().history.push(['bans', side, v]); if (b[side].length >= nBans() && b[other(side)].length < nBans()) side = other(side); }

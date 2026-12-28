@@ -1,7 +1,7 @@
 // Every sentence the player sees, in English and Indonesian. {x} is filled in by the app.
 window.TEXT = {
 en: {
-  tagline: 'Plan your bans, your picks, and your lane fights before the timer runs out.', start: 'Start draft', resume: 'Continue draft', rank: 'Your rank', firstPick: 'Which team picks first?', oursFirst: 'Our team', theirsFirst: 'Enemy team',
+  tagline: 'Plan your bans, your picks, and your lane fights before the timer runs out.', start: 'Start draft', eraseAsk: 'Starting a new draft deletes the one you have now.', erase: 'Delete and start', keep: 'Keep my draft', resume: 'Continue draft', rank: 'Your rank', firstPick: 'Which team picks first?', oursFirst: 'Our team', theirsFirst: 'Enemy team',
   epic: 'Epic', legend: 'Legend', mythic: 'Mythic', honor: 'Mythical Honor', glory: 'Glory and Immortal',
   profile: 'My profile', lane: 'My lane', flex: 'Flex, all heroes', pref: 'My heroes', prefHint: 'Tap the heroes you play well. They are suggested first.', done: 'Done', none: 'None chosen yet', edit: 'Edit',
   home: 'Home', setup: 'Setup', about: 'About', lang: 'Bahasa Indonesia',
@@ -21,7 +21,7 @@ en: {
   aboutText: ['This is a free test version. It is not made or approved by Moonton.', 'Hero scores: Rone Arena API, arena.rone.dev, measured {d}. Game data © Moonton.', 'Hero and item facts: Mobile Legends wiki, mobilelegends.fandom.com, CC BY-SA.', 'Scores show how a hero changes the win rate. They do not guarantee a win.'], loadFail: 'The hero data did not load. Check your connection and reload the page.'
 },
 id: {
-  tagline: 'Atur ban, pick, dan duel lane sebelum waktunya habis.', start: 'Mulai draft', resume: 'Lanjutkan draft', rank: 'Rank kamu', firstPick: 'Tim mana yang first pick?', oursFirst: 'Tim kita', theirsFirst: 'Tim musuh',
+  tagline: 'Atur ban, pick, dan duel lane sebelum waktunya habis.', start: 'Mulai draft', eraseAsk: 'Draft yang ada sekarang akan dihapus kalau kamu mulai yang baru.', erase: 'Hapus dan mulai', keep: 'Simpan draft', resume: 'Lanjutkan draft', rank: 'Rank kamu', firstPick: 'Tim mana yang first pick?', oursFirst: 'Tim kita', theirsFirst: 'Tim musuh',
   epic: 'Epic', legend: 'Legend', mythic: 'Mythic', honor: 'Mythical Honor', glory: 'Glory dan Immortal',
   profile: 'Profil saya', lane: 'Lane saya', flex: 'Flex, semua hero', pref: 'Hero andalan', prefHint: 'Pilih hero yang kamu kuasai. Hero ini disarankan lebih dulu.', done: 'Selesai', none: 'Belum ada', edit: 'Ubah',
   home: 'Beranda', setup: 'Pengaturan', about: 'Tentang', lang: 'English',
