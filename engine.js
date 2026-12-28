@@ -6,6 +6,7 @@
   const PICK_ORDER = [1, 2, 2, 2, 2, 1];
   const DEFAULT_BANS = { epic: 3, legend: 4, mythic: 5, honor: 5, glory: 5 };
   const STRONG = 1.5; // a score this far from zero counts as a strong counter
+  const LANE_BONUS = 2; // points a suggestion gains when its usual lane is still empty
   const EVEN = 0.5;   // smaller than this is an even fight
 
   const pairKey = (a, b) => a + '>' + b;
@@ -112,18 +113,20 @@
         + heroAdj(id);
       return { id, score, solo, team, lane, beats, losesTo, pairs: pairs.filter(x => x.score >= EVEN), closed, open: open.length, usesTeam: team > solo };
     }
-    // mode 'me': the player's lane first, preferred heroes ahead. mode 'team': missing lanes.
+    // A chosen lane, or the player's own lane, comes first, with preferred heroes ahead.
+    // Otherwise an empty lane only adds LANE_BONUS: a second hero of the same role is never ruled out.
     function suggestPicks(rank, ctx) {
       const { ours = [], theirs = [], banned = [], mode = 'team', lane = 'Flex', preferred = [], count = 10, only = null, fixed = {} } = ctx;
       const missing = missingLanes(ours, fixed);
       const taken = new Set([...ours, ...theirs, ...banned]);
       const want = only ? [only] : mode === 'me' && lane !== 'Flex' ? [lane] : missing;
+      const strict = !!only || (mode === 'me' && lane !== 'Flex'), worth = x => x.score + (!strict && x.fits ? LANE_BONUS : 0);
       return heroes.map((_, i) => i).filter(i => !taken.has(i)).map(i => {
         const s = scorePick(rank, i, { ours, theirs, banned, missing: want });
         s.fits = heroes[i].lanes.some(l => want.includes(l));
         s.preferred = mode === 'me' && preferred.includes(heroes[i].slug);
         return s;
-      }).sort((a, b) => (b.fits - a.fits) || ((b.preferred && b.fits) - (a.preferred && a.fits)) || b.score - a.score).slice(0, count);
+      }).sort((a, b) => (strict && b.fits - a.fits) || (b.preferred - a.preferred) || worth(b) - worth(a)).slice(0, count);
     }
 
     // Side to pick at a given number of picks already made. first: 'ours' | 'theirs'

@@ -55,7 +55,7 @@ function whyPick(x, i) {
   if (x.beats.length) r.push(t('rBeats', { x: names(x.beats.map(f => f.id)) }));
   if (x.pairs.length && (x.usesTeam || !r.length)) r.push(t('rPairs', { x: names(x.pairs.map(f => f.id)) }));
   if (!D().picks.theirs.length && x.closed >= 0.5 && allBans().length) r.push(t('rOpen'));
-  if (!r.length) r.push(t('rLane', { x: LANE_NAME[H[x.id].lanes[0]] }));
+  if (!r.length) r.push(x.lane ? t('rLane', { x: LANE_NAME[x.lane] }) : t('rUsual', { x: LANE_NAME[H[x.id].lanes[0]] }));
   if (x.losesTo.length) r.push(t('rRisk', { x: names(x.losesTo.map(f => f.id), 1) }));
   return [i === 0 ? t('best') : x.beats.length ? t('counterTag') : winTag(x), r.join('. ')];
 }
@@ -78,9 +78,10 @@ const V = {
     const p = D().picks, w = pickSide(), left = 10 - allPicks().length, miss = SLOTS.filter(l => E.missingLanes(ids(p.ours), fixes('ours')).includes(l)), me = forMe && !D().me;
     const sug = w === 'ours' && E.suggestPicks(S.rank, { ours: ids(p.ours), theirs: ids(p.theirs), banned: ids(allBans()), mode: me ? 'me' : 'team', lane: S.lane, preferred: S.pref, only: targetLane, fixed: fixes('ours') });
     const lane = targetLane || (!me && miss.length === 1 && miss[0]);
-    return `<div class="row between"><h2>${t('picks')}</h2><span class="num gold">${miss.length > 2 ? '' : miss.length ? t('needs', { x: miss.map(l => LANE_NAME[l]).join(', ') }) : t('needsNone')}</span></div>${pickRow('ours')}${pickRow('theirs')}
-    <div class="row"><button class="btn" data-a="go" data-v="bans">${t('bans')}</button><button class="btn sq" data-a="undo" aria-label="${t('undo')}" ${D().history.length ? '' : 'disabled'}>${mi('undo')}</button><button class="btn main wide" data-a="confirm" ${left ? 'disabled' : ''}>${mi('check_circle')}${left ? t('left', { n: left }) : t('confirm')}</button></div>
+    return `<div class="row between"><h2>${t('picks')}</h2><span class="num gold">${miss.length > 2 ? '' : miss.length ? t('needs', { x: miss.map(l => LANE_NAME[l]).join(', ') }) : t('needsNone')}</span></div>
     ${w ? `<section class="stack"><h3 id="now" role="status">${t('nowPicks')}${targetLane ? ' ' + LANE_NAME[targetLane] : ''}</h3><div class="seg who">${teams().map(([x, l]) => `<button class="${x}" data-a="now" data-v="${x}" aria-pressed="${x === w}" ${p[x].length > 4 ? 'disabled' : ''}>${l}</button>`).join('')}</div>${w === 'ours' && !D().me ? seg('forme', [['1', t('mePick'), ''], ['', t('matePick')]], forMe ? '1' : '') : ''}</section>` : `<p class="turn" role="status">${t('picksFull')}</p>`}
+    ${pickRow('ours')}${pickRow('theirs')}
+    <div class="row"><button class="btn" data-a="go" data-v="bans">${t('bans')}</button><button class="btn sq" data-a="undo" aria-label="${t('undo')}" ${D().history.length ? '' : 'disabled'}>${mi('undo')}</button><button class="btn main wide" data-a="confirm" ${left ? 'disabled' : ''}>${mi('check_circle')}${left ? t('left', { n: left }) : t('confirm')}</button></div>
     ${w === 'ours' ? `<section class="stack"><div class="row between"><h3>${lane ? t('pickLane', { x: LANE_NAME[lane] }) : t(me ? 'pickMe' : 'pickTeam')}</h3><span class="sm g">${t('stronger')}</span></div>${suggestion(more ? sug : sug.slice(0, 4), whyPick)}<button class="btn" data-a="more" aria-expanded="${more}">${more ? t('less') : t('more', { n: sug.length })}</button></section>` : w ? `<h3>${t('enemyTurn')}</h3>` : ''}
     ${w ? heroGrid('take', s => allBans().includes(s) || allPicks().includes(s)) : ''}`;
   },
@@ -171,7 +172,7 @@ const A = {
   resume() { return A.go(allPicks().length === 10 ? 'plan' : allPicks().length ? 'picks' : 'bans'); },
   take(v) {
     if (S.view === 'bans') { const b = D().bans; if (b[side].length >= nBans() || b[side].includes(v)) return; b[side].push(v); D().history.push(['bans', side, v]); if (b[side].length >= nBans() && b[other(side)].length < nBans()) side = other(side); }
-    else { const w = pickSide(); if (!w || allPicks().includes(v) || allBans().includes(v)) return; D().picks[w].push(v); if (targetLane) D().laneFix[v] = targetLane; D().history.push(['picks', w, v]); if (w === 'ours' && forMe && !D().me) { D().me = v; forMe = false; } target = targetLane = null; }
+    else { const w = pickSide(); if (!w || allPicks().includes(v) || allBans().includes(v)) return; D().picks[w].push(v); if (targetLane) D().laneFix[v] = targetLane; D().history.push(['picks', w, v]); if (w === 'ours' && forMe && !D().me) { D().me = v; forMe = false; } target = targetLane = null; role = ''; }
     query = '';
   },
   slot(v) {
