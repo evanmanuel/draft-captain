@@ -1,4 +1,4 @@
-# Draft Captain (working name)
+# MOBA Strategy (working name, first called Draft Captain)
 Draft helper for Mobile Legends, web test version. Open `index.html` through a web server.
 - `engine.js`: scoring rules, no page access. `app.js`: screens. `text.js`: English and Indonesian. `style.css`: colours and layout. `icons.js`: Material Symbols icons (Google, Apache License 2.0). `setup.json`: the owner's permanent rating changes.
 - Tests: `node --test tools/test_engine.js`

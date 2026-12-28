@@ -60,7 +60,7 @@ function whyPick(x, i) {
 
 /* views */
 const V = {
-  home: () => `<section class="cover">${mapArt()}<div><h1>Draft Captain</h1><p class="dim">${t('tagline')}</p></div></section>
+  home: () => `<section class="cover">${mapArt()}<div><h1>MOBA Strategy</h1><p class="dim">${t('tagline')}</p></div></section>
     <section class="stack"><div class="row between"><h3>${t('rank')}</h3><span class="num gold">${t(S.rank)}</span></div>${rankPills()}</section>
     <section class="stack"><h3>${t('firstPick')}</h3>${seg('first', [['ours', t('oursFirst')], ['theirs', t('theirsFirst')]], S.first)}<p class="dim sm">${t('firstHint')}</p></section>
     <section class="card me"><div class="row between"><div class="row">${mi('person_pin')}<div><h3>${t('profile')}</h3><p class="sm">${t('lane')}: ${S.lane === 'Flex' ? t('flex') : LANE_NAME[S.lane]}</p></div></div><button class="btn" data-a="go" data-v="profile">${t('edit')}</button></div><div class="row"><span class="dim sm">${t('pref')}:</span>${S.pref.length ? S.pref.map(p => `<span class="tag">${nm(p)}</span>`).join('') : `<span class="sm dim">${t('none')}</span>`}</div></section>
@@ -141,7 +141,7 @@ function drawLines() {
 
 function render(top) {
   document.documentElement.lang = S.lang;
-  $('#top').innerHTML = `<button class="name" data-a="go" data-v="home"><i>${mi('shield')}</i>Draft Captain</button>${S.view === 'plan' ? `<button class="chip" data-a="go" data-v="picks"><span>${t('back')}</span></button><button class="chip new" data-a="start"><span>${t('reset')}</span></button>` : `${['bans', 'picks'].includes(S.view) ? `<span class="rank">${t(S.rank === 'glory' ? 'gloryShort' : S.rank)}</span>` : ''}${PUBLIC ? '' : `<button class="chip" data-a="go" data-v="setup"><span>${t('setup')}</span></button>`}<button class="chip" data-a="lang" aria-label="${t('lang')}"><span>${S.lang === 'en' ? 'ID' : 'EN'}</span></button>`}`;
+  $('#top').innerHTML = `<button class="name" data-a="go" data-v="home"><i>${mi('shield')}</i>MOBA Strategy</button>${S.view === 'plan' ? `<button class="chip" data-a="go" data-v="picks"><span>${t('back')}</span></button><button class="chip new" data-a="start"><span>${t('reset')}</span></button>` : `${['bans', 'picks'].includes(S.view) ? `<span class="rank">${t(S.rank === 'glory' ? 'gloryShort' : S.rank)}</span>` : ''}${PUBLIC ? '' : `<button class="chip" data-a="go" data-v="setup"><span>${t('setup')}</span></button>`}<button class="chip" data-a="lang" aria-label="${t('lang')}"><span>${S.lang === 'en' ? 'ID' : 'EN'}</span></button>`}`;
   $('#foot').innerHTML = `<p>Data from <a href="https://arena.rone.dev">Rone Arena API</a>. Game data © Moonton. Hero facts: <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>, CC BY-SA.</p><button class="btn" data-a="go" data-v="about">${t('about')}</button>`;
   app.className = S.view; app.innerHTML = V[S.view](); drawLines(); save(); if (top) scrollTo(0, 0);
 }
@@ -215,5 +215,5 @@ Promise.all([get('data.json'), get('setup.json')]).then(([d, s]) => {
   const old = load();
   if (old && V[old.view]) { S = { ...S, ...old, draft: { ...fresh(), ...old.draft } }; if (!TEXT[S.lang]) S.lang = 'en'; if (!RANKS.includes(S.rank)) S.rank = 'mythic'; S.setup = PUBLIC ? null : S.setup && cleanSetup(S.setup); if (PUBLIC && S.view === 'setup') S.view = 'home'; const ok = x => x in E.bySlug; S.pref = S.pref.filter(ok); if (![...allBans(), ...allPicks()].every(ok)) S.draft = fresh(); if (S.view === 'plan' && allPicks().length < 10) S.view = 'home'; forMe = !D().me; rebuild(); }
   render();
-}).catch(() => { app.innerHTML = `<h1>Draft Captain</h1><p>${t('loadFail')}</p>`; });
+}).catch(() => { app.innerHTML = `<h1>MOBA Strategy</h1><p>${t('loadFail')}</p>`; });
 }
