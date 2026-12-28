@@ -1,9 +1,11 @@
-# Refreshes hero scores and popular builds every Monday, 13:17 UTC (21:17 in Makassar).
-# The source is saved daily around 11:00 to 12:15 UTC. If a check fails, the site keeps its current data.
+# Refreshes hero scores and popular builds every Tuesday, 02:43 UTC (10:43 in Makassar).
+# The source finishes its weekly sync on Monday, as late as 13:20 UTC. If a check fails, the site keeps its current data.
+# GitHub can skip a scheduled run, so Wednesday is a backup: it does nothing when the data is under 4 days old.
 name: Refresh data
 on:
   schedule:
-    - cron: '17 13 * * 1'
+    - cron: '43 2 * * 2'
+    - cron: '43 2 * * 3'
   workflow_dispatch:
   push:
     branches: [main]
@@ -18,17 +20,29 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - name: Skip the backup run if this week's refresh worked
+        id: backup
+        if: github.event.schedule == '43 2 * * 3'
+        run: |
+          python3 -c "
+          import json, datetime as d
+          at = d.datetime.fromisoformat(json.load(open('measured.json'))['measured'].replace('Z', '+00:00'))
+          print('fresh=' + str((d.datetime.now(d.timezone.utc) - at).days < 4).lower())" >> "$GITHUB_OUTPUT"
       - name: Get the source data
+        if: steps.backup.outputs.fresh != 'true'
         run: |
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/achedon12/mlbb "$RUNNER_TEMP/source"
           git -C "$RUNNER_TEMP/source" sparse-checkout set src/data/game
       - name: Build
+        if: steps.backup.outputs.fresh != 'true'
         run: |
           cp data.json "$RUNNER_TEMP/old.json"
           python3 -I tools/build_data.py "$RUNNER_TEMP/source" data.json measured.json
       - name: Check
+        if: steps.backup.outputs.fresh != 'true'
         run: node tools/check_data.js "$RUNNER_TEMP/old.json"
       - name: Save and update the site
+        if: steps.backup.outputs.fresh != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
