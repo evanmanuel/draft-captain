@@ -1,0 +1,43 @@
+# Refreshes hero scores and popular builds every Monday, 13:17 UTC (21:17 in Makassar).
+# The source is saved daily around 11:00 to 12:15 UTC. If a check fails, the site keeps its current data.
+name: Refresh data
+on:
+  schedule:
+    - cron: '17 13 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-data.yml', 'tools/build_data.py', 'tools/check_data.js']
+permissions:
+  contents: write
+  pages: write
+concurrency: refresh-data
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the source data
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/achedon12/mlbb "$RUNNER_TEMP/source"
+          git -C "$RUNNER_TEMP/source" sparse-checkout set src/data/game
+      - name: Build
+        run: |
+          cp data.json "$RUNNER_TEMP/old.json"
+          python3 -I tools/build_data.py "$RUNNER_TEMP/source" data.json measured.json
+      - name: Check
+        run: node tools/check_data.js "$RUNNER_TEMP/old.json"
+      - name: Save and update the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data.json measured.json
+          if git diff --cached --quiet; then echo 'No new data.'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm "Refresh hero data, measured $(python3 -c "import json; print(json.load(open('measured.json'))['measured'][:10])")"
+          git pull -q --rebase
+          git push -q
+          # GitHub Pages does not rebuild by itself after a push made by a workflow.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

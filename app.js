@@ -1,6 +1,7 @@
 {
 const { createEngine, emptySetup, pairKey, mateKey, RANKS, LANES, DEFAULT_BANS } = DraftEngine;
-const MEASURED = '27 Dec 2026', KEY = 'moba-strategy-v1', OLD_KEY = 'draft-captain-v1', // the app's first name; drafts and profiles saved under it still load
+let MEASURED = null; // when the scores were measured, from measured.json
+const KEY = 'moba-strategy-v1', OLD_KEY = 'draft-captain-v1', // the app's first name; drafts and profiles saved under it still load
   ROLES = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
 // The public site has no Setup page: ratings are edited in the private version and saved in setup.json.
 const PUBLIC = location.hostname.endsWith('.github.io');
@@ -100,7 +101,7 @@ const V = {
     <section class="box"><h3>${t('sBans')}</h3>${RANKS.map(r => `<div class="row between"><span>${t(r)}</span><div class="step"><button data-a="bn" data-v="${r}|-1" aria-label="${t(r)} -1">−</button><b>${E.bansPerTeam(r)}</b><button data-a="bn" data-v="${r}|1" aria-label="${t(r)} +1">+</button></div></div>`).join('')}</section>
     <section class="box"><h3>${t('changes')}</h3>${list || `<p class="dim">${t('noChanges')}</p>`}<div class="row"><button class="btn main" data-a="copy">${t('copy')}</button><button class="btn" data-a="wipe">${t('resetAll')}</button></div><label>${t('paste')}<textarea id="imp"></textarea></label><div class="row"><button class="btn" data-a="import">${t('apply')}</button><span role="status">${msg}</span></div></section>`;
   },
-  about: () => `<h2>${t('about')}</h2><section class="box">${TEXT[S.lang].aboutText.map(x => `<p>${esc(x.replace('{d}', MEASURED))}</p>`).join('')}</section>`
+  about: () => `<h2>${t('about')}</h2><section class="box">${TEXT[S.lang].aboutText.map(x => `<p>${esc(x.replace('{d}', MEASURED ? new Date(MEASURED).toLocaleDateString(S.lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '?'))}</p>`).join('')}</section>`
 };
 // Lanes set by hand, plus the player's own lane unless a teammate was put there.
 function fixes(w) {
@@ -214,7 +215,8 @@ document.addEventListener('keydown', e => { const k = e.target.closest?.('[data-
 addEventListener('resize', drawLines);
 
 const get = f => fetch(f).then(r => { if (!r.ok) throw Error(f); return r.json(); });
-Promise.all([get('data.json'), get('setup.json')]).then(([d, s]) => {
+Promise.all([get('data.json'), get('setup.json'), get('measured.json').catch(() => ({}))]).then(([d, s, m]) => {
+  MEASURED = m.measured || null;
   H = d; FILE_SETUP = Object.assign(emptySetup(), s); rebuild();
   const old = load();
   if (old && V[old.view]) { S = { ...S, ...old, draft: { ...fresh(), ...old.draft } }; if (!TEXT[S.lang]) S.lang = 'en'; if (!RANKS.includes(S.rank)) S.rank = 'mythic'; S.setup = PUBLIC ? null : S.setup && cleanSetup(S.setup); if (PUBLIC && S.view === 'setup') S.view = 'home'; const ok = x => x in E.bySlug; S.pref = S.pref.filter(ok); if (![...allBans(), ...allPicks()].every(ok)) S.draft = fresh(); if (S.view === 'plan' && allPicks().length < 10) S.view = 'home'; forMe = !D().me; rebuild(); }
