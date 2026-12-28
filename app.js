@@ -1,6 +1,7 @@
 {
 const { createEngine, emptySetup, pairKey, mateKey, RANKS, LANES, DEFAULT_BANS } = DraftEngine;
-const MEASURED = '27 Dec 2026', KEY = 'draft-captain-v1', ROLES = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
+const MEASURED = '27 Dec 2026', KEY = 'moba-strategy-v1', OLD_KEY = 'draft-captain-v1', // the app's first name; drafts and profiles saved under it still load
+  ROLES = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
 // The public site has no Setup page: ratings are edited in the private version and saved in setup.json.
 const PUBLIC = location.hostname.endsWith('.github.io');
 const SLOTS = ['Roam', 'Gold', 'Jungle', 'Mid', 'Exp'], LANE_NAME = { Roam: 'Roam', Gold: 'Gold Lane', Jungle: 'Jungle', Mid: 'Mid Lane', Exp: 'Exp Lane' };
@@ -10,7 +11,7 @@ const fresh = () => ({ bans: { ours: [], theirs: [] }, picks: { ours: [], theirs
 let S = { view: 'home', lang: (navigator.language || '').startsWith('id') ? 'id' : 'en', rank: 'mythic', first: 'ours', lane: 'Flex', pref: [], setup: null, draft: fresh() };
 let H = [], E, FILE_SETUP = emptySetup(), side = 'ours', role = '', query = '', forMe = true, sel = null, target = null, targetLane = null, more = false, msg = '';
 let edit = { kind: 'counter', a: 'layla', b: 'atlas' };
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY)); } catch { return null; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode: the draft lasts until reload */ } };
 const t = (k, v = {}) => TEXT[S.lang][k].replace(/\{(\w+)\}/g, (_, x) => esc(v[x] ?? ''));
 const id = s => E.bySlug[s], hero = s => H[id(s)], nm = s => esc(hero(s).name), names = (a, n = 2) => a.slice(0, n).map(i => H[i].name).join(', ');
