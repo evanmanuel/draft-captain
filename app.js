@@ -8,18 +8,21 @@ const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fresh = () => ({ bans: { ours: [], theirs: [] }, picks: { ours: [], theirs: [] }, me: null, laneFix: {}, history: [] });
 let S = { view: 'home', lang: (navigator.language || '').startsWith('id') ? 'id' : 'en', rank: 'mythic', first: 'ours', lane: 'Flex', pref: [], setup: null, draft: fresh() };
-let H = [], E, FILE_SETUP = emptySetup(), side = 'ours', role = '', query = '', forMe = true, sel = null, target = null, targetLane = null, msg = '';
+let H = [], E, FILE_SETUP = emptySetup(), side = 'ours', role = '', query = '', forMe = true, sel = null, target = null, targetLane = null, more = false, msg = '';
 let edit = { kind: 'counter', a: 'layla', b: 'atlas' };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode: the draft lasts until reload */ } };
 const t = (k, v = {}) => TEXT[S.lang][k].replace(/\{(\w+)\}/g, (_, x) => esc(v[x] ?? ''));
 const id = s => E.bySlug[s], hero = s => H[id(s)], nm = s => esc(hero(s).name), names = (a, n = 2) => a.slice(0, n).map(i => H[i].name).join(', ');
 const GLYPH = { Tank: 'M8 1l6 2v5c0 4-3 6-6 7-3-1-6-3-6-7V3z', Fighter: 'M12 1l3 3-7 7 2 2-1 1-2-2-3 3-3-3 3-3-2-2 1-1 2 2z', Assassin: 'M8 0l2 9H6zM4 10h8v2H9v4H7v-4H4z', Mage: 'M8 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', Marksman: 'M7 0h2v5H7zM7 11h2v5H7zM0 7h5v2H0zM11 7h5v2h-5zM7 7h2v2H7z', Support: 'M6 1h4v5h5v4h-5v5H6v-5H1V6h5z' };
-const icon = (s, g) => { const h = hero(s), w = h.name.replace(/[^A-Za-z ]/g, '').split(' ').filter(x => x && x !== 'and'); return `<span class="ic ${h.roles[0]}"${g !== undefined ? ` style="--g:${g}"` : ''} aria-hidden="true">${esc(w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 3))}<svg viewBox="0 0 16 16"><path d="${GLYPH[h.roles[0]]}"/></svg></span>`; };
+const icon = (s, banned) => { const h = hero(s), w = h.name.replace(/[^A-Za-z ]/g, '').split(' ').filter(x => x && x !== 'and'); return `<span class="ic ${h.roles[0]}" aria-hidden="true">${esc(w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 3))}${banned ? mi('block') : `<svg viewBox="0 0 16 16"><path d="${GLYPH[h.roles[0]]}"/></svg>`}</span>`; };
+const mi = n => `<svg class="mi" viewBox="0 -960 960 960" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const rebuild = () => { E = createEngine(H, S.setup || FILE_SETUP); };
 const D = () => S.draft, ids = a => a.map(id), other = x => x === 'ours' ? 'theirs' : 'ours';
-const seg = (act, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button data-a="${act}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
-const green = i => `color-mix(in srgb, light-dark(#0b8a3c,#3ddc7a) ${100 - i * 9}%, var(--line))`;
+const seg = (act, opts, cur, cls = 'seg') => `<div class="${cls}">${opts.map(([v, l, c = v]) => `<button class="${c}" data-a="${act}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
+const teams = () => [['ours', t('ours')], ['theirs', t('theirs')]];
+const rankPills = () => seg('rank', RANKS.map(r => [r, (r === S.rank ? mi('military_tech') : '') + t(r === 'glory' ? 'gloryShort' : r), r === 'honor' ? 'w2' : '']), S.rank, 'pills');
+const green = i => `color-mix(in srgb, var(--good) ${100 - i * 10}%, var(--line))`;
 
 function mapArt(cls = 'bg') {
   const trees = [[24, 36], [33, 28], [30, 46], [46, 30], [20, 74], [36, 72], [36, 84], [70, 74], [76, 84], [66, 54], [84, 36], [74, 20], [54, 18], [70, 34], [54, 66], [84, 78], [16, 22], [22, 16]];
@@ -32,67 +35,70 @@ function mapArt(cls = 'bg') {
 const tower = (x, y, c) => `<path d="M${x - 2} ${y + 2}l.6-5h2.8l.6 5z" fill="${c}"/><circle cx="${x}" cy="${y - 3}" r="1.7" fill="#fff"/>`;
 
 /* shared pieces */
-const slot = (v, s, on, empty, tag, label) => `<button class="slot ${s ? 'full' : ''} ${on ? 'on' : ''}" data-a="slot" data-v="${v}" aria-label="${label}">${s ? icon(s) + `<span>${nm(s)}</span>${tag ? `<small>${tag}</small>` : ''}` : empty}</button>`;
-const banRow = (w, n) => { const a = D().bans[w]; return `<section class="team ${w} ban"><h3>${t(w)}</h3><div class="slots">${Array.from({ length: n }, (_, i) => slot(`bans:${w}:${i}`, a[i], w === side && i === a.length, i + 1, '', a[i] ? nm(a[i]) : t(w) + ' ' + (i + 1))).join('')}</div></section>`; };
+const slot = (v, s, on, empty, tag, label) => `<button class="slot ${s ? 'full' : ''} ${on ? 'on' : ''}" data-a="slot" data-v="${v}" aria-label="${label}">${s ? icon(s, !tag) + `<span>${nm(s)}</span>${tag ? `<small>${tag}</small>` : ''}` : empty}</button>`;
+const banRow = (w, n) => { const a = D().bans[w]; return `<section class="team ${w} ban"><div class="row between"><h3>${t(w + 'Bans')}</h3><span class="num">${a.length} / ${n}</span></div><div class="slots" style="--n:${n}">${Array.from({ length: n }, (_, i) => { const on = w === side && i === a.length; return slot(`bans:${w}:${i}`, a[i], on, `<span class="num">${i + 1}</span>${on ? `<span>${t('banning')}</span>` : ''}`, '', a[i] ? nm(a[i]) : t(w) + ' ' + (i + 1)); }).join('')}</div></section>`; };
 // Pick slots are lanes. A hero lands in its guessed lane, or in the lane the player tapped first.
-const pickRow = w => { const L = lanes(); return `<section class="team ${w}"><h3>${t(w)}</h3><div class="slots">${SLOTS.map(l => { const s = D().picks[w].find(x => L[id(x)] === l), n = LANE_NAME[l]; return slot(`picks:${w}:${l}`, s, !s && pickSide() === w && (!targetLane || targetLane === l), n, n, s ? `${nm(s)}, ${n}` : `${t(w)}, ${n}`); }).join('')}</div></section>`; };
-const heroGrid = (act, off, on = []) => `<section class="stack"><input id="q" type="search" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(query)}"><div class="chips">${['', ...ROLES].map(r => `<button data-a="role" data-v="${r}" aria-pressed="${r === role}">${r || t('all')}</button>`).join('')}</div><div id="grid" class="grid" data-act="${act}">${gridItems(act, off, on)}</div></section>`;
+const pickRow = w => { const L = lanes(); return `<section class="team ${w}"><div class="row"><h3>${t(w)}</h3></div><div class="slots">${SLOTS.map(l => { const s = D().picks[w].find(x => L[id(x)] === l), n = LANE_NAME[l], on = !s && pickSide() === w && (!targetLane || targetLane === l); return slot(`picks:${w}:${l}`, s, on, `${on ? mi('add_circle') : ''}<small>${n}</small>`, n, s ? `${nm(s)}, ${n}` : `${t(w)}, ${n}`); }).join('')}</div></section>`; };
+const heroGrid = (act, off, on = []) => `<section class="stack"><div class="find">${mi('search')}<input id="q" type="search" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(query)}"></div><div class="chips">${['', ...ROLES].map(r => `<button data-a="role" data-v="${r}" aria-pressed="${r === role}">${r || t('all')}</button>`).join('')}</div><div id="grid" class="grid" data-act="${act}">${gridItems(act, off, on)}</div></section>`;
 const gridItems = (act, off, on = []) => H.filter(h => (!role || h.roles.includes(role)) && h.name.toLowerCase().includes(query.trim().toLowerCase())).map(h => `<button data-a="${act}" data-v="${h.slug}" ${off(h.slug) ? 'disabled' : ''} ${act === 'pref' ? `aria-pressed="${on.includes(h.slug)}"` : ''}>${icon(h.slug)}<span>${esc(h.name)}</span></button>`).join('') || `<p class="dim" style="grid-column:1/-1">${t('noHero')}</p>`;
 const allBans = () => [...D().bans.ours, ...D().bans.theirs], allPicks = () => [...D().picks.ours, ...D().picks.theirs];
 const nBans = () => E.bansPerTeam(S.rank);
 function turn() { const p = D().picks, done = p.ours.length + p.theirs.length; if (done >= 10) return null; const w = E.pickTurns(S.first)[done]; return p[w].length < 5 ? w : other(w); }
 const pickSide = () => target && D().picks[target].length < 5 ? target : turn();
-const suggestion = (list, why) => `<div class="sug">${list.map((x, i) => { const s = H[x.id].slug; return `<button data-a="take" data-v="${s}">${icon(s, green(i))}<span><b>${nm(s)}</b><small>${why(x)}</small></span></button>`; }).join('')}</div>`;
-function whyPick(x) {
+// why(x, i) returns [short tag, reason]. The tag is a word or the hero's win rate.
+const suggestion = (list, why, cls = '') => `<div class="sug ${cls}">${list.map((x, i) => { const s = H[x.id].slug, [tag, text] = why(x, i); return `<button data-a="take" data-v="${s}" style="--g:${green(i)}">${icon(s)}<span class="tx"><b>${nm(s)}</b><span class="num ${i < 2 ? 'g' : 'gold'}">${tag}</span><small>${text}</small></span></button>`; }).join('')}</div>`;
+const winTag = x => E.win(S.rank, x.id).toFixed(1) + '%';
+function whyPick(x, i) {
   const r = [];
   if (x.beats.length) r.push(t('rBeats', { x: names(x.beats.map(f => f.id)) }));
   if (x.pairs.length && (x.usesTeam || !r.length)) r.push(t('rPairs', { x: names(x.pairs.map(f => f.id)) }));
   if (!D().picks.theirs.length && x.closed >= 0.5 && allBans().length) r.push(t('rOpen'));
-  if (!r.length) r.push(t('rWin', { n: E.win(S.rank, x.id).toFixed(1) }));
+  if (!r.length) r.push(t('rLane', { x: LANE_NAME[H[x.id].lanes[0]] }));
   if (x.losesTo.length) r.push(t('rRisk', { x: names(x.losesTo.map(f => f.id), 1) }));
-  return r.slice(0, 2).join('. ') + (r.length > 2 ? '. ' + r[2] : '');
+  return [i === 0 ? t('best') : x.beats.length ? t('counterTag') : winTag(x), r.join('. ')];
 }
 
 /* views */
 const V = {
-  home: () => `<section class="cover">${mapArt()}<div><h1>Draft Captain</h1><p>${t('tagline')}</p></div></section>
-    <section class="stack"><h3>${t('rank')}</h3>${seg('rank', RANKS.map(r => [r, t(r)]), S.rank)}</section>
-    <section class="stack"><h3>${t('firstPick')}</h3>${seg('first', [['ours', t('oursFirst')], ['theirs', t('theirsFirst')]], S.first)}<p class="dim">${t('firstHint')}</p></section>
-    <section class="stack"><div class="row between"><h3>${t('profile')}</h3><button class="btn" data-a="go" data-v="profile">${t('edit')}</button></div><p>${t('lane')}: <b>${S.lane === 'Flex' ? t('flex') : LANE_NAME[S.lane]}</b></p><p>${t('pref')}: <b>${S.pref.length ? S.pref.map(nm).join(', ') : t('none')}</b></p></section>
-    <div class="row">${allBans().length + allPicks().length ? `<button class="btn wide" data-a="resume">${t('resume')}</button>` : ''}<button class="btn main wide" data-a="start">${t('start')}</button></div>`,
-  profile: () => `<h2>${t('profile')}</h2><section class="stack"><h3>${t('lane')}</h3>${seg('lane', [['Flex', t('flex')], ...SLOTS.map(l => [l, LANE_NAME[l]])], S.lane)}</section><section class="stack"><h3>${t('pref')}</h3><p class="dim">${t('prefHint')}</p></section>${heroGrid('pref', () => false, S.pref)}<button class="btn main" data-a="go" data-v="home">${t('done')}</button>`,
+  home: () => `<section class="cover">${mapArt()}<div><h1>Draft Captain</h1><p class="dim">${t('tagline')}</p></div></section>
+    <section class="stack"><div class="row between"><h3>${t('rank')}</h3><span class="num gold">${t(S.rank)}</span></div>${rankPills()}</section>
+    <section class="stack"><h3>${t('firstPick')}</h3>${seg('first', [['ours', t('oursFirst')], ['theirs', t('theirsFirst')]], S.first)}<p class="dim sm">${t('firstHint')}</p></section>
+    <section class="card me"><div class="row between"><div class="row">${mi('person_pin')}<div><h3>${t('profile')}</h3><p class="sm">${t('lane')}: ${S.lane === 'Flex' ? t('flex') : LANE_NAME[S.lane]}</p></div></div><button class="btn" data-a="go" data-v="profile">${t('edit')}</button></div><div class="row"><span class="dim sm">${t('pref')}:</span>${S.pref.length ? S.pref.map(p => `<span class="tag">${nm(p)}</span>`).join('') : `<span class="sm dim">${t('none')}</span>`}</div></section>
+    <div class="${allBans().length + allPicks().length ? 'two' : 'stack'}">${allBans().length + allPicks().length ? `<button class="btn" data-a="resume">${t('resume')}</button>` : ''}<button class="btn main" data-a="start">${mi('swords')}${t('start')}</button></div>`,
+  profile: () => `<h2>${t('profile')}</h2><section class="stack"><h3>${t('lane')}</h3>${seg('lane', [...SLOTS.map(l => [l, LANE_NAME[l], '']), ['Flex', t('flex'), '']], S.lane, 'pills')}</section><section class="stack"><h3>${t('pref')}</h3><p class="dim">${t('prefHint')}</p></section>${heroGrid('pref', () => false, S.pref)}<button class="btn main" data-a="go" data-v="home">${mi('check_circle')}${t('done')}</button>`,
   bans: () => {
     const n = nBans(), b = D().bans, full = b.ours.length >= n && b.theirs.length >= n;
-    return `<div class="row between"><h2>${t('bans')}</h2><span class="dim">${t(S.rank)}</span></div>${banRow('ours', n)}${banRow('theirs', n)}
-    <div class="row"><button class="btn" data-a="undo" ${D().history.length ? '' : 'disabled'}>${t('undo')}</button><button class="btn main wide" data-a="go" data-v="picks">${t('toPicks')}</button></div>
-    ${full ? `<p class="turn">${t('bansFull')}</p>` : `${seg('side', [['ours', t('ours')], ['theirs', t('theirs')]], side)}<section class="stack"><h3>${t('banSuggest')}</h3><p class="dim">${t('stronger')}</p>${suggestion(E.suggestBans(S.rank, { banned: ids(allBans()), enemyFirst: S.first === 'theirs' }), x => t('rPopular', { n: x.win.toFixed(1) }))}</section>${heroGrid('take', s => b[side].includes(s))}`}`;
+    return `<div class="row between"><h2>${t('bans')}</h2><span class="num dim">${t('banned', { a: allBans().length, b: 2 * n })}</span></div>${banRow('ours', n)}${banRow('theirs', n)}
+    <div class="row"><button class="btn" data-a="undo" ${D().history.length ? '' : 'disabled'}>${mi('undo')}${t('undo')}</button><button class="btn main wide" data-a="go" data-v="picks">${mi('swords')}${t('toPicks')}</button></div>
+    ${full ? `<p class="turn">${t('bansFull')}</p>` : `${seg('side', teams(), side)}<section class="stack"><div class="row between"><h3>${t('banSuggest')}</h3><span class="sm g">${t('stronger')}</span></div>${suggestion(E.suggestBans(S.rank, { banned: ids(allBans()), enemyFirst: S.first === 'theirs' }), x => [x.win.toFixed(1) + '%', t('rPopular')], 'two')}</section>${heroGrid('take', s => b[side].includes(s))}`}`;
   },
   picks: () => {
-    const p = D().picks, w = pickSide(), left = 10 - allPicks().length, miss = E.missingLanes(ids(p.ours), fixes('ours')), me = forMe && !D().me;
+    const p = D().picks, w = pickSide(), left = 10 - allPicks().length, miss = SLOTS.filter(l => E.missingLanes(ids(p.ours), fixes('ours')).includes(l)), me = forMe && !D().me;
     const sug = w === 'ours' && E.suggestPicks(S.rank, { ours: ids(p.ours), theirs: ids(p.theirs), banned: ids(allBans()), mode: me ? 'me' : 'team', lane: S.lane, preferred: S.pref, only: targetLane, fixed: fixes('ours') });
-    return `<div class="row between"><h2>${t('picks')}</h2><span class="dim">${t(S.rank)}</span></div>${pickRow('ours')}${pickRow('theirs')}<p class="dim">${miss.length ? t('needs', { x: miss.map(l => LANE_NAME[l]).join(', ') }) : t('needsNone')}</p>
-    <div class="row"><button class="btn" data-a="go" data-v="bans">${t('bans')}</button><button class="btn" data-a="undo" ${D().history.length ? '' : 'disabled'}>${t('undo')}</button><button class="btn main wide" data-a="confirm" ${left ? 'disabled' : ''}>${left ? t('left', { n: left }) : t('confirm')}</button></div>
-    ${w ? `<section class="stack"><h3 id="now" role="status">${t('nowPicks')}${targetLane ? ' ' + LANE_NAME[targetLane] : ''}</h3><div class="seg who">${['ours', 'theirs'].map(x => `<button class="${x}" data-a="now" data-v="${x}" aria-pressed="${x === w}" ${p[x].length > 4 ? 'disabled' : ''}>${t(x)}</button>`).join('')}</div></section>` : `<p class="turn" role="status">${t('picksFull')}</p>`}
-    ${w === 'ours' ? `${D().me ? '' : seg('forme', [['1', t('mePick')], ['', t('matePick')]], forMe ? '1' : '')}<section class="stack"><h3>${t(me ? 'pickMe' : 'pickTeam')}</h3><p class="dim">${t('stronger')}</p>${suggestion(sug, whyPick)}</section>` : w ? `<h3>${t('enemyTurn')}</h3>` : ''}
+    const lane = targetLane || (!me && miss.length === 1 && miss[0]);
+    return `<div class="row between"><h2>${t('picks')}</h2><span class="num gold">${miss.length > 2 ? '' : miss.length ? t('needs', { x: miss.map(l => LANE_NAME[l]).join(', ') }) : t('needsNone')}</span></div>${pickRow('ours')}${pickRow('theirs')}
+    <div class="row"><button class="btn" data-a="go" data-v="bans">${t('bans')}</button><button class="btn sq" data-a="undo" aria-label="${t('undo')}" ${D().history.length ? '' : 'disabled'}>${mi('undo')}</button><button class="btn main wide" data-a="confirm" ${left ? 'disabled' : ''}>${mi('check_circle')}${left ? t('left', { n: left }) : t('confirm')}</button></div>
+    ${w ? `<section class="stack"><h3 id="now" role="status">${t('nowPicks')}${targetLane ? ' ' + LANE_NAME[targetLane] : ''}</h3><div class="seg who">${teams().map(([x, l]) => `<button class="${x}" data-a="now" data-v="${x}" aria-pressed="${x === w}" ${p[x].length > 4 ? 'disabled' : ''}>${l}</button>`).join('')}</div>${w === 'ours' && !D().me ? seg('forme', [['1', t('mePick'), ''], ['', t('matePick')]], forMe ? '1' : '') : ''}</section>` : `<p class="turn" role="status">${t('picksFull')}</p>`}
+    ${w === 'ours' ? `<section class="stack"><div class="row between"><h3>${lane ? t('pickLane', { x: LANE_NAME[lane] }) : t(me ? 'pickMe' : 'pickTeam')}</h3><span class="sm g">${t('stronger')}</span></div>${suggestion(more ? sug : sug.slice(0, 4), whyPick)}<button class="btn" data-a="more" aria-expanded="${more}">${more ? t('less') : t('more', { n: sug.length })}</button></section>` : w ? `<h3>${t('enemyTurn')}</h3>` : ''}
     ${w ? heroGrid('take', s => allBans().includes(s) || allPicks().includes(s)) : ''}`;
   },
   plan: () => {
     const p = D().picks, L = lanes();
     return `<div class="row between"><h2>${t('plan')}</h2><div class="row"><button class="btn" data-a="go" data-v="picks">${t('back')}</button><button class="btn" data-a="start">${t('reset')}</button></div></div>
     <section class="stack"><div class="map" id="map">${mapArt()}${['ours', 'theirs'].flatMap(w => p[w].map(s => { const [x, y] = spot(w, L[id(s)]); return `<button class="tok ${w} ${s === sel ? 'sel' : ''}" data-tok="${s}" data-w="${w}" style="left:${x}%;top:${y}%" aria-label="${nm(s)}, ${LANE_NAME[L[id(s)]]}">${icon(s)}<span>${nm(s)}</span></button>`; })).join('')}</div><p class="dim">${t('mapHint')}</p></section>
-    <section class="stack"><p class="dim">${t('fightHint')}</p><div class="fight"><h3 class="us">${t('ours')}</h3>${five('ours')}<svg class="lines" id="lines" role="img" aria-label="${t('good')} / ${t('bad')}"></svg>${five('theirs')}<h3 class="them">${t('theirs')}</h3></div>${sel ? `<p class="dim"><span class="g">${t('good')}</span> · <span class="b">${t('bad')}</span> · ${t('even')}. ${t('dashed')}.</p>` : ''}</section><section class="box tips" id="detail"><h2>${t('tips')}</h2>${sel ? detail(L) : `<p class="dim">${t('noTip')}</p>`}</section>`;
+    <section class="stack"><p class="dim">${t('fightHint')}</p><div class="card fight"><h3 class="us">${t('ours')}</h3>${five('ours')}<svg class="lines" id="lines" role="img" aria-label="${t('good')} / ${t('bad')}"></svg>${five('theirs')}<h3 class="them">${t('theirs')}</h3></div>${sel ? `<p class="dim"><span class="g">${t('good')}</span> · <span class="b">${t('bad')}</span> · ${t('even')}. ${t('dashed')}.</p>` : ''}</section><section class="box tips" id="detail"><h2>${mi('lightbulb')}${t('tips')}</h2>${sel ? detail(L) : `<p class="dim">${t('noTip')}</p>`}</section>`;
   },
   setup: () => {
     const c = S.setup || FILE_SETUP, k = edit.kind, key = k === 'hero' ? edit.a : k === 'counter' ? pairKey(edit.a, edit.b) : mateKey(edit.a, edit.b), v = c[k][key] || 0, base = createEngine(H), a = id(edit.a), b = id(edit.b);
     const m = k === 'hero' ? { score: E.win(S.rank, a), real: true } : k === 'counter' ? base.matchup(S.rank, a, b) : base.synergy(S.rank, a, b), opts = x => H.map(h => `<option value="${h.slug}" ${h.slug === x ? 'selected' : ''}>${esc(h.name)}</option>`).join(''), f = n => (n > 0 && k !== 'hero' ? '+' : '') + n.toFixed(1) + (k === 'hero' ? '%' : ''), sc = m.real ? m.score : 0;
     const list = ['hero', 'counter', 'mate'].flatMap(q => Object.entries(c[q]).filter(e => e[1]).map(([z, n]) => `<div class="item"><span>${z.split(/[>+]/).map(nm).join(q === 'counter' ? ' › ' : ' + ')} <b class="${n > 0 ? 'g' : 'b'}">${n > 0 ? '+' : ''}${n}</b></span><button class="btn" data-a="drop" data-v="${q}|${z}">${t('resetOne')}</button></div>`)).join('');
     return `<h2>${t('setup')}</h2><p>${t('setupIntro')}</p>${seg('kind', [['counter', t('sCounter')], ['mate', t('sMate')], ['hero', t('sHero')]], k)}
-    <section class="stack"><div class="${k === 'hero' ? '' : 'two'}"><label>${t('heroA')}<select id="ea">${opts(edit.a)}</select></label>${k === 'hero' ? '' : `<label>${t(k === 'counter' ? 'against' : 'withH')}<select id="eb">${opts(edit.b)}</select></label>`}</div>${seg('rank', RANKS.map(r => [r, t(r)]), S.rank)}
+    <section class="stack"><div class="${k === 'hero' ? '' : 'two'}"><label>${t('heroA')}<select id="ea">${opts(edit.a)}</select></label>${k === 'hero' ? '' : `<label>${t(k === 'counter' ? 'against' : 'withH')}<select id="eb">${opts(edit.b)}</select></label>`}</div>${rankPills()}
     <p>${t('source', { r: TEXT[S.lang][S.rank] })}: <b>${m.real ? f(m.score) : t('noScore')}</b></p><div class="row between"><b>${t('change')}</b><div class="step"><button data-a="adj" data-v="-0.5" aria-label="-0.5">−</button><b>${v > 0 ? '+' : ''}${v}</b><button data-a="adj" data-v="0.5" aria-label="+0.5">+</button></div></div><p>${t('result')}: <b>${f(sc + v - (k === 'counter' ? c.counter[pairKey(edit.b, edit.a)] || 0 : 0))}</b></p>${k === 'counter' ? `<p class="dim">${t('better', { a: hero(edit.a).name, b: hero(edit.b).name })}</p>` : ''}</section>
     <section class="box"><h3>${t('sBans')}</h3>${RANKS.map(r => `<div class="row between"><span>${t(r)}</span><div class="step"><button data-a="bn" data-v="${r}|-1" aria-label="${t(r)} -1">−</button><b>${E.bansPerTeam(r)}</b><button data-a="bn" data-v="${r}|1" aria-label="${t(r)} +1">+</button></div></div>`).join('')}</section>
     <section class="box"><h3>${t('changes')}</h3>${list || `<p class="dim">${t('noChanges')}</p>`}<div class="row"><button class="btn main" data-a="copy">${t('copy')}</button><button class="btn" data-a="wipe">${t('resetAll')}</button></div><label>${t('paste')}<textarea id="imp"></textarea></label><div class="row"><button class="btn" data-a="import">${t('apply')}</button><span role="status">${msg}</span></div></section>`;
   },
-  about: () => `<h2>${t('about')}</h2>${TEXT[S.lang].aboutText.map(x => `<p>${esc(x.replace('{d}', MEASURED))}</p>`).join('')}`
+  about: () => `<h2>${t('about')}</h2><section class="box">${TEXT[S.lang].aboutText.map(x => `<p>${esc(x.replace('{d}', MEASURED))}</p>`).join('')}</section>`
 };
 // Lanes set by hand, plus the player's own lane unless a teammate was put there.
 function fixes(w) {
@@ -117,7 +123,7 @@ function detail(L) {
   const ph = (n, goal, text, k) => `<div class="phase"><h3>${t(n)}</h3><div><b>${t('g_' + goal.replace('gankR', 'gank'), { x: v.c })}</b><p>${text}</p><p class="g">${t('killFirst', { x: k })}</p></div></div>`;
   const ek = ['tower', 'farm'].includes(early) ? v.r : v.k;
   return head(nm(sel)) + (g.avoid ? `<p class="b">${t('careful', { x: N(g.avoid.id) })}</p>` : '') + ph('early', early, t('e_' + early, v), ek) + ph('mid', mid, t('m_' + mid, v), v.k) + ph('late', late, t('l_' + late, lk), lk.k) +
-    `<h3 style="margin-top:10px">${t('items')}</h3><div>${g.items.core.map(x => `<div class="item"><b>${esc(x)}</b><small>${t('popular')}</small></div>`).join('')}${g.items.add.map(x => `<div class="item"><b>${esc(x.name)}</b><small>${t('w_' + x.why, { x: x.about ? names(x.about) : '' })}</small></div>`).join('')}</div>`;
+    `<h3>${t('items')}</h3><div>${g.items.core.map(x => `<div class="item"><b>${esc(x)}</b><small>${t('popular')}</small></div>`).join('')}${g.items.add.map(x => `<div class="item"><b>${esc(x.name)}</b><small>${t('w_' + x.why, { x: x.about ? names(x.about) : '' })}</small></div>`).join('')}</div>`;
 }
 function drawLines() {
   const svg = $('#lines'); if (!svg || !sel) return;
@@ -130,9 +136,9 @@ function drawLines() {
 
 function render(top) {
   document.documentElement.lang = S.lang;
-  $('#top').innerHTML = `<button class="name" data-a="go" data-v="home">Draft Captain</button>${PUBLIC ? '' : `<button data-a="go" data-v="setup">${t('setup')}</button>`}<button data-a="lang" aria-label="${t('lang')}">${S.lang === 'en' ? 'ID' : 'EN'}</button>`;
-  $('#foot').innerHTML = `Data from <a href="https://arena.rone.dev">Rone Arena API</a>. Game data © Moonton. Hero facts: <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>, CC BY-SA. <button class="btn" data-a="go" data-v="about">${t('about')}</button>`;
-  app.innerHTML = V[S.view](); drawLines(); save(); if (top) scrollTo(0, 0);
+  $('#top').innerHTML = `<button class="name" data-a="go" data-v="home"><i>${mi('shield')}</i>Draft Captain</button>${['bans', 'picks', 'plan'].includes(S.view) ? `<span class="rank">${t(S.rank === 'glory' ? 'gloryShort' : S.rank)}</span>` : ''}${PUBLIC ? '' : `<button class="chip" data-a="go" data-v="setup"><span>${t('setup')}</span></button>`}<button class="chip" data-a="lang" aria-label="${t('lang')}"><span>${S.lang === 'en' ? 'ID' : 'EN'}</span></button>`;
+  $('#foot').innerHTML = `<p>Data from <a href="https://arena.rone.dev">Rone Arena API</a>. Game data © Moonton. Hero facts: <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>, CC BY-SA.</p><button class="btn" data-a="go" data-v="about">${t('about')}</button>`;
+  app.className = S.view; app.innerHTML = V[S.view](); drawLines(); save(); if (top) scrollTo(0, 0);
 }
 const setupCopy = () => JSON.parse(JSON.stringify(Object.assign(emptySetup(), S.setup || FILE_SETUP)));
 const changeSetup = f => { const c = setupCopy(); f(c); S.setup = c; rebuild(); };
@@ -149,7 +155,7 @@ const trimBans = () => { for (const w of ['ours', 'theirs']) D().bans[w].length 
 const forget = s => { delete D().laneFix[s]; if (D().me === s) D().me = null; };
 const A = {
   go(v) { S.view = v; sel = null; msg = ''; query = ''; role = ''; target = targetLane = null; return true; },
-  lang() { S.lang = S.lang === 'en' ? 'id' : 'en'; }, rank(v) { S.rank = v; trimBans(); }, first(v) { S.first = v; }, lane(v) { S.lane = v; }, side(v) { side = v; }, role(v) { role = v; }, forme(v) { forMe = !!v; }, kind(v) { edit.kind = v; }, sel(v) { sel = sel === v ? null : v; },
+  more() { more = !more; }, lang() { S.lang = S.lang === 'en' ? 'id' : 'en'; }, rank(v) { S.rank = v; trimBans(); }, first(v) { S.first = v; }, lane(v) { S.lane = v; }, side(v) { side = v; }, role(v) { role = v; }, forme(v) { forMe = !!v; }, kind(v) { edit.kind = v; }, sel(v) { sel = sel === v ? null : v; },
   pref(v) { S.pref = S.pref.includes(v) ? S.pref.filter(x => x !== v) : [...S.pref, v]; },
   start() { S.draft = fresh(); side = 'ours'; forMe = true; return A.go(nBans() ? 'bans' : 'picks'); },
   resume() { return A.go(allPicks().length === 10 ? 'plan' : allPicks().length ? 'picks' : 'bans'); },
