@@ -3,11 +3,12 @@ const { createEngine, emptySetup, pairKey, mateKey, RANKS, LANES, DEFAULT_BANS }
 const MEASURED = '27 Dec 2026', KEY = 'draft-captain-v1', ROLES = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
 // The public site has no Setup page: ratings are edited in the private version and saved in setup.json.
 const PUBLIC = location.hostname.endsWith('.github.io');
+const SLOTS = ['Roam', 'Gold', 'Jungle', 'Mid', 'Exp'], LANE_NAME = { Roam: 'Roam', Gold: 'Gold Lane', Jungle: 'Jungle', Mid: 'Mid Lane', Exp: 'Exp Lane' };
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fresh = () => ({ bans: { ours: [], theirs: [] }, picks: { ours: [], theirs: [] }, me: null, laneFix: {}, history: [] });
 let S = { view: 'home', lang: (navigator.language || '').startsWith('id') ? 'id' : 'en', rank: 'mythic', first: 'ours', lane: 'Flex', pref: [], setup: null, draft: fresh() };
-let H = [], E, FILE_SETUP = emptySetup(), side = 'ours', role = '', query = '', forMe = true, sel = null, target = null, msg = '';
+let H = [], E, FILE_SETUP = emptySetup(), side = 'ours', role = '', query = '', forMe = true, sel = null, target = null, targetLane = null, msg = '';
 let edit = { kind: 'counter', a: 'layla', b: 'atlas' };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode: the draft lasts until reload */ } };
@@ -31,7 +32,10 @@ function mapArt(cls = 'bg') {
 const tower = (x, y, c) => `<path d="M${x - 2} ${y + 2}l.6-5h2.8l.6 5z" fill="${c}"/><circle cx="${x}" cy="${y - 3}" r="1.7" fill="#fff"/>`;
 
 /* shared pieces */
-const slotRow = (kind, who, n) => { const a = D()[kind][who]; return `<section class="team ${who} ${kind === 'bans' ? 'ban' : ''}"><h3>${t(who)}</h3><div class="slots">${Array.from({ length: n }, (_, i) => { const s = a[i], on = kind === 'bans' ? who === side && i === a.length : (target ? target === who : turn() === who) && i === a.length; return `<button class="slot ${s ? 'full' : ''} ${on ? 'on' : ''}" data-a="slot" data-v="${kind}:${who}:${i}" aria-label="${s ? nm(s) : t(who) + ' ' + (i + 1)}">${s ? icon(s) + `<span>${nm(s)}</span>` : i + 1}</button>`; }).join('')}</div></section>`; };
+const slot = (v, s, on, empty, tag, label) => `<button class="slot ${s ? 'full' : ''} ${on ? 'on' : ''}" data-a="slot" data-v="${v}" aria-label="${label}">${s ? icon(s) + `<span>${nm(s)}</span>${tag ? `<small>${tag}</small>` : ''}` : empty}</button>`;
+const banRow = (w, n) => { const a = D().bans[w]; return `<section class="team ${w} ban"><h3>${t(w)}</h3><div class="slots">${Array.from({ length: n }, (_, i) => slot(`bans:${w}:${i}`, a[i], w === side && i === a.length, i + 1, '', a[i] ? nm(a[i]) : t(w) + ' ' + (i + 1))).join('')}</div></section>`; };
+// Pick slots are lanes. A hero lands in its guessed lane, or in the lane the player tapped first.
+const pickRow = w => { const L = lanes(); return `<section class="team ${w}"><h3>${t(w)}</h3><div class="slots">${SLOTS.map(l => { const s = D().picks[w].find(x => L[id(x)] === l), n = LANE_NAME[l]; return slot(`picks:${w}:${l}`, s, !s && pickSide() === w && (!targetLane || targetLane === l), n, n, s ? `${nm(s)}, ${n}` : `${t(w)}, ${n}`); }).join('')}</div></section>`; };
 const heroGrid = (act, off, on = []) => `<section class="stack"><input id="q" type="search" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(query)}"><div class="chips">${['', ...ROLES].map(r => `<button data-a="role" data-v="${r}" aria-pressed="${r === role}">${r || t('all')}</button>`).join('')}</div><div id="grid" class="grid" data-act="${act}">${gridItems(act, off, on)}</div></section>`;
 const gridItems = (act, off, on = []) => H.filter(h => (!role || h.roles.includes(role)) && h.name.toLowerCase().includes(query.trim().toLowerCase())).map(h => `<button data-a="${act}" data-v="${h.slug}" ${off(h.slug) ? 'disabled' : ''} ${act === 'pref' ? `aria-pressed="${on.includes(h.slug)}"` : ''}>${icon(h.slug)}<span>${esc(h.name)}</span></button>`).join('') || `<p class="dim" style="grid-column:1/-1">${t('noHero')}</p>`;
 const allBans = () => [...D().bans.ours, ...D().bans.theirs], allPicks = () => [...D().picks.ours, ...D().picks.theirs];
@@ -54,28 +58,28 @@ const V = {
   home: () => `<section class="cover">${mapArt()}<div><h1>Draft Captain</h1><p>${t('tagline')}</p></div></section>
     <section class="stack"><h3>${t('rank')}</h3>${seg('rank', RANKS.map(r => [r, t(r)]), S.rank)}</section>
     <section class="stack"><h3>${t('firstPick')}</h3>${seg('first', [['ours', t('oursFirst')], ['theirs', t('theirsFirst')]], S.first)}</section>
-    <section class="stack"><div class="row between"><h3>${t('profile')}</h3><button class="btn" data-a="go" data-v="profile">${t('edit')}</button></div><p>${t('lane')}: <b>${S.lane === 'Flex' ? t('flex') : S.lane}</b></p><p>${t('pref')}: <b>${S.pref.length ? S.pref.map(nm).join(', ') : t('none')}</b></p></section>
+    <section class="stack"><div class="row between"><h3>${t('profile')}</h3><button class="btn" data-a="go" data-v="profile">${t('edit')}</button></div><p>${t('lane')}: <b>${S.lane === 'Flex' ? t('flex') : LANE_NAME[S.lane]}</b></p><p>${t('pref')}: <b>${S.pref.length ? S.pref.map(nm).join(', ') : t('none')}</b></p></section>
     <div class="row">${allBans().length + allPicks().length ? `<button class="btn wide" data-a="resume">${t('resume')}</button>` : ''}<button class="btn main wide" data-a="start">${t('start')}</button></div>`,
-  profile: () => `<h2>${t('profile')}</h2><section class="stack"><h3>${t('lane')}</h3>${seg('lane', [['Flex', t('flex')], ...LANES.map(l => [l, l])], S.lane)}</section><section class="stack"><h3>${t('pref')}</h3><p class="dim">${t('prefHint')}</p></section>${heroGrid('pref', () => false, S.pref)}<button class="btn main" data-a="go" data-v="home">${t('done')}</button>`,
+  profile: () => `<h2>${t('profile')}</h2><section class="stack"><h3>${t('lane')}</h3>${seg('lane', [['Flex', t('flex')], ...SLOTS.map(l => [l, LANE_NAME[l]])], S.lane)}</section><section class="stack"><h3>${t('pref')}</h3><p class="dim">${t('prefHint')}</p></section>${heroGrid('pref', () => false, S.pref)}<button class="btn main" data-a="go" data-v="home">${t('done')}</button>`,
   bans: () => {
     const n = nBans(), b = D().bans, full = b.ours.length >= n && b.theirs.length >= n;
-    return `<div class="row between"><h2>${t('bans')}</h2><span class="dim">${t(S.rank)}</span></div>${slotRow('bans', 'ours', n)}${slotRow('bans', 'theirs', n)}
+    return `<div class="row between"><h2>${t('bans')}</h2><span class="dim">${t(S.rank)}</span></div>${banRow('ours', n)}${banRow('theirs', n)}
     <div class="row"><button class="btn" data-a="undo" ${D().history.length ? '' : 'disabled'}>${t('undo')}</button><button class="btn main wide" data-a="go" data-v="picks">${t('toPicks')}</button></div>
     ${full ? `<p class="turn">${t('bansFull')}</p>` : `${seg('side', [['ours', t('ours')], ['theirs', t('theirs')]], side)}<section class="stack"><h3>${t('banSuggest')}</h3><p class="dim">${t('stronger')}</p>${suggestion(E.suggestBans(S.rank, { banned: ids(allBans()), enemyFirst: S.first === 'theirs' }), x => t('rPopular', { n: x.win.toFixed(1) }))}</section>${heroGrid('take', s => b[side].includes(s))}`}`;
   },
   picks: () => {
     const p = D().picks, w = pickSide(), left = 10 - allPicks().length, miss = E.missingLanes(ids(p.ours), fixes('ours')), me = forMe && !D().me;
-    const sug = w === 'ours' && E.suggestPicks(S.rank, { ours: ids(p.ours), theirs: ids(p.theirs), banned: ids(allBans()), mode: me ? 'me' : 'team', lane: S.lane, preferred: S.pref });
-    return `<div class="row between"><h2>${t('picks')}</h2><span class="dim">${t(S.rank)}</span></div>${slotRow('picks', 'ours', 5)}${slotRow('picks', 'theirs', 5)}<p class="dim">${miss.length ? t('needs', { x: miss.join(', ') }) : t('needsNone')}</p>
+    const sug = w === 'ours' && E.suggestPicks(S.rank, { ours: ids(p.ours), theirs: ids(p.theirs), banned: ids(allBans()), mode: me ? 'me' : 'team', lane: S.lane, preferred: S.pref, only: targetLane, fixed: fixes('ours') });
+    return `<div class="row between"><h2>${t('picks')}</h2><span class="dim">${t(S.rank)}</span></div>${pickRow('ours')}${pickRow('theirs')}<p class="dim">${miss.length ? t('needs', { x: miss.map(l => LANE_NAME[l]).join(', ') }) : t('needsNone')}</p>
     <div class="row"><button class="btn" data-a="go" data-v="bans">${t('bans')}</button><button class="btn" data-a="undo" ${D().history.length ? '' : 'disabled'}>${t('undo')}</button><button class="btn main wide" data-a="confirm" ${left ? 'disabled' : ''}>${left ? t('left', { n: left }) : t('confirm')}</button></div>
-    <p class="turn ${w === 'theirs' ? 't' : ''}" role="status">${w ? t(w === 'ours' ? 'turnOurs' : 'turnTheirs') : t('picksFull')}</p>
+    <p class="turn ${w === 'theirs' ? 't' : ''}" role="status">${w ? t(w === 'ours' ? 'turnOurs' : 'turnTheirs') + (targetLane ? ': ' + LANE_NAME[targetLane] : '') : t('picksFull')}</p>
     ${w === 'ours' ? `${D().me ? '' : seg('forme', [['1', t('mePick')], ['', t('matePick')]], forMe ? '1' : '')}<section class="stack"><h3>${t(me ? 'pickMe' : 'pickTeam')}</h3><p class="dim">${t('stronger')}</p>${suggestion(sug, whyPick)}</section>` : w ? `<h3>${t('enemyTurn')}</h3>` : ''}
     ${w ? heroGrid('take', s => allBans().includes(s) || allPicks().includes(s)) : ''}`;
   },
   plan: () => {
     const p = D().picks, L = lanes();
     return `<div class="row between"><h2>${t('plan')}</h2><div class="row"><button class="btn" data-a="go" data-v="picks">${t('back')}</button><button class="btn" data-a="start">${t('reset')}</button></div></div>
-    <section class="stack"><div class="map" id="map">${mapArt()}${['ours', 'theirs'].flatMap(w => p[w].map(s => { const [x, y] = spot(w, L[id(s)]); return `<button class="tok ${w} ${s === sel ? 'sel' : ''}" data-tok="${s}" data-w="${w}" style="left:${x}%;top:${y}%" aria-label="${nm(s)}, ${L[id(s)]}">${icon(s)}<span>${nm(s)}</span></button>`; })).join('')}</div><p class="dim">${t('mapHint')}</p></section>
+    <section class="stack"><div class="map" id="map">${mapArt()}${['ours', 'theirs'].flatMap(w => p[w].map(s => { const [x, y] = spot(w, L[id(s)]); return `<button class="tok ${w} ${s === sel ? 'sel' : ''}" data-tok="${s}" data-w="${w}" style="left:${x}%;top:${y}%" aria-label="${nm(s)}, ${LANE_NAME[L[id(s)]]}">${icon(s)}<span>${nm(s)}</span></button>`; })).join('')}</div><p class="dim">${t('mapHint')}</p></section>
     <section class="stack"><p class="dim">${t('fightHint')}</p><div class="fight">${five('theirs')}<svg class="lines" id="lines" role="img" aria-label="${t('good')} / ${t('bad')}"></svg>${five('ours')}</div>${sel ? `<p class="dim"><span class="g">${t('good')}</span> · <span class="b">${t('bad')}</span> · ${t('even')}. ${t('dashed')}.</p>` : ''}</section>${sel ? detail(L) : ''}`;
   },
   setup: () => {
@@ -90,17 +94,19 @@ const V = {
   },
   about: () => `<h2>${t('about')}</h2>${TEXT[S.lang].aboutText.map(x => `<p>${esc(x.replace('{d}', MEASURED))}</p>`).join('')}`
 };
-const fixes = w => Object.fromEntries(D().picks[w].filter(s => D().laneFix[s]).map(s => [id(s), D().laneFix[s]]));
-function lanes() {
-  const f = w => { const x = fixes(w), m = D().me; if (w === 'ours' && m && S.lane !== 'Flex' && !Object.keys(x).length && hero(m).lanes.includes(S.lane)) x[id(m)] = S.lane; return x; };
-  return { ...E.assignLanes(ids(D().picks.ours), f('ours')), ...E.assignLanes(ids(D().picks.theirs), f('theirs')) };
+// Lanes set by hand, plus the player's own lane unless a teammate was put there.
+function fixes(w) {
+  const x = Object.fromEntries(D().picks[w].filter(s => D().laneFix[s]).map(s => [id(s), D().laneFix[s]])), m = D().me;
+  if (w === 'ours' && m && !x[id(m)] && hero(m).lanes.includes(S.lane) && !Object.values(x).includes(S.lane)) x[id(m)] = S.lane;
+  return x;
 }
+const lanes = () => ({ ...E.assignLanes(ids(D().picks.ours), fixes('ours')), ...E.assignLanes(ids(D().picks.theirs), fixes('theirs')) });
 const SPOT = { Exp: [10, 40], Jungle: [22, 61], Mid: [43, 59], Roam: [45, 80], Gold: [68, 87] };
 const spot = (w, l) => w === 'ours' ? SPOT[l] : [SPOT[l][1], SPOT[l][0]];
 const five = w => `<div class="five ${w}">${D().picks[w].map(s => `<button data-a="sel" data-v="${s}" aria-pressed="${s === sel}">${icon(s)}<span>${nm(s)}</span></button>`).join('')}</div>`;
 const sideOf = s => D().picks.ours.includes(s) ? 'ours' : 'theirs';
 function detail(L) {
-  const p = D().picks, w = sideOf(sel), me = id(sel), laneSel = `<label>${t('laneOf')}<select id="ln">${LANES.map(l => `<option ${L[me] === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  const p = D().picks, w = sideOf(sel), me = id(sel), laneSel = `<label>${t('laneOf')}<select id="ln">${SLOTS.map(l => `<option value="${l}" ${L[me] === l ? 'selected' : ''}>${LANE_NAME[l]}</option>`).join('')}</select></label>`;
   const head = x => `<section class="stack" id="detail"><div class="row between"><div class="row">${icon(sel)}<h2>${x}</h2></div>${laneSel}</div>`;
   if (w === 'theirs') {
     const f = ids(p.ours).map(o => ({ o, ...E.matchup(S.rank, o, me) })).sort((a, b) => b.score - a.score), best = f.filter(x => x.score >= E.EVEN), worst = f.filter(x => x.score <= -E.EVEN).reverse();
@@ -142,18 +148,22 @@ function cleanSetup(raw) {
 const trimBans = () => { for (const w of ['ours', 'theirs']) D().bans[w].length = Math.min(D().bans[w].length, nBans()); };
 const forget = s => { delete D().laneFix[s]; if (D().me === s) D().me = null; };
 const A = {
-  go(v) { S.view = v; sel = null; msg = ''; query = ''; role = ''; target = null; return true; },
+  go(v) { S.view = v; sel = null; msg = ''; query = ''; role = ''; target = targetLane = null; return true; },
   lang() { S.lang = S.lang === 'en' ? 'id' : 'en'; }, rank(v) { S.rank = v; trimBans(); }, first(v) { S.first = v; }, lane(v) { S.lane = v; }, side(v) { side = v; }, role(v) { role = v; }, forme(v) { forMe = !!v; }, kind(v) { edit.kind = v; }, sel(v) { sel = sel === v ? null : v; },
   pref(v) { S.pref = S.pref.includes(v) ? S.pref.filter(x => x !== v) : [...S.pref, v]; },
   start() { S.draft = fresh(); side = 'ours'; forMe = true; return A.go(nBans() ? 'bans' : 'picks'); },
   resume() { return A.go(allPicks().length === 10 ? 'plan' : allPicks().length ? 'picks' : 'bans'); },
   take(v) {
     if (S.view === 'bans') { const b = D().bans; if (b[side].length >= nBans() || b[side].includes(v)) return; b[side].push(v); D().history.push(['bans', side, v]); if (b[side].length >= nBans() && b[other(side)].length < nBans()) side = other(side); }
-    else { const w = pickSide(); if (!w || allPicks().includes(v) || allBans().includes(v)) return; D().picks[w].push(v); D().history.push(['picks', w, v]); if (w === 'ours' && forMe && !D().me) { D().me = v; forMe = false; } target = null; }
+    else { const w = pickSide(); if (!w || allPicks().includes(v) || allBans().includes(v)) return; D().picks[w].push(v); if (targetLane) D().laneFix[v] = targetLane; D().history.push(['picks', w, v]); if (w === 'ours' && forMe && !D().me) { D().me = v; forMe = false; } target = targetLane = null; }
     query = '';
   },
-  slot(v) { const [k, w, i] = v.split(':'), a = D()[k][w], s = a[i]; if (s) { a.splice(i, 1); if (k === 'picks') { if (D().me === s) forMe = true; forget(s); target = w; } else side = w; D().history = D().history.filter(h => !(h[0] === k && h[1] === w && h[2] === s)); } else if (k === 'bans') side = w; else target = w; },
-  undo() { const h = D().history.pop(); if (!h) return; const [k, w, s] = h; D()[k][w] = D()[k][w].filter(x => x !== s); if (k === 'picks') { if (D().me === s) forMe = true; forget(s); } else side = w; S.view = k; },
+  slot(v) {
+    const [k, w, i] = v.split(':'), a = D()[k][w], L = k === 'picks' ? lanes() : null, s = L ? a.find(x => L[id(x)] === i) : a[i];
+    if (s) { a.splice(a.indexOf(s), 1); if (L) { if (D().me === s) forMe = true; forget(s); } D().history = D().history.filter(h => !(h[0] === k && h[1] === w && h[2] === s)); }
+    if (!L) side = w; else { const again = !s && target === w && targetLane === i; target = again ? null : w; targetLane = again ? null : i; }
+  },
+  undo() { const h = D().history.pop(); if (!h) return; target = targetLane = null; const [k, w, s] = h; D()[k][w] = D()[k][w].filter(x => x !== s); if (k === 'picks') { if (D().me === s) forMe = true; forget(s); } else side = w; S.view = k; },
   confirm() { return allPicks().length === 10 && A.go('plan'); },
   adj(v) { const k = edit.kind, key = k === 'hero' ? edit.a : k === 'counter' ? pairKey(edit.a, edit.b) : mateKey(edit.a, edit.b); if (k !== 'hero' && edit.a === edit.b) return; setAdj(k, key, Math.max(-20, Math.min(20, ((S.setup || FILE_SETUP)[k][key] || 0) + +v))); },
   drop(v) { const [k, key] = v.split('|'); setAdj(k, key, 0); },

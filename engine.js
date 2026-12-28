@@ -114,10 +114,10 @@
     }
     // mode 'me': the player's lane first, preferred heroes ahead. mode 'team': missing lanes.
     function suggestPicks(rank, ctx) {
-      const { ours = [], theirs = [], banned = [], mode = 'team', lane = 'Flex', preferred = [], count = 10 } = ctx;
-      const missing = missingLanes(ours);
+      const { ours = [], theirs = [], banned = [], mode = 'team', lane = 'Flex', preferred = [], count = 10, only = null, fixed = {} } = ctx;
+      const missing = missingLanes(ours, fixed);
       const taken = new Set([...ours, ...theirs, ...banned]);
-      const want = mode === 'me' && lane !== 'Flex' ? [lane] : missing;
+      const want = only ? [only] : mode === 'me' && lane !== 'Flex' ? [lane] : missing;
       return heroes.map((_, i) => i).filter(i => !taken.has(i)).map(i => {
         const s = scorePick(rank, i, { ours, theirs, banned, missing: want });
         s.fits = heroes[i].lanes.some(l => want.includes(l));
