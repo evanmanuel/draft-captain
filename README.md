@@ -1,6 +1,6 @@
 # Draft Captain (working name)
 Draft helper for Mobile Legends, web test version. Open `index.html` through a web server.
-- `engine.js`: scoring rules, no page access. `app.js`: screens. `text.js`: English and Indonesian. `setup.json`: Evan's permanent rating changes.
+- `engine.js`: scoring rules, no page access. `app.js`: screens. `text.js`: English and Indonesian. `setup.json`: the owner's permanent rating changes.
 - Tests: `node --test tools/test_engine.js`
 - New data: `python3 -I tools/build_data.py <checkout of github.com/achedon12/mlbb> data.json`, then update `MEASURED` in `app.js`.
 - Before a store release: remove the Setup page, get permission from Rone Arena and Moonton, add ads.

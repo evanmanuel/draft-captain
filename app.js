@@ -1,6 +1,8 @@
 {
 const { createEngine, emptySetup, pairKey, mateKey, RANKS, LANES, DEFAULT_BANS } = DraftEngine;
 const MEASURED = '27 Dec 2026', KEY = 'draft-captain-v1', ROLES = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
+// The public site has no Setup page: ratings are edited in the private version and saved in setup.json.
+const PUBLIC = location.hostname.endsWith('.github.io');
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fresh = () => ({ bans: { ours: [], theirs: [] }, picks: { ours: [], theirs: [] }, me: null, laneFix: {}, history: [] });
@@ -122,7 +124,7 @@ function drawLines() {
 
 function render(top) {
   document.documentElement.lang = S.lang;
-  $('#top').innerHTML = `<button class="name" data-a="go" data-v="home">Draft Captain</button><button data-a="go" data-v="setup">${t('setup')}</button><button data-a="lang" aria-label="${t('lang')}">${S.lang === 'en' ? 'ID' : 'EN'}</button>`;
+  $('#top').innerHTML = `<button class="name" data-a="go" data-v="home">Draft Captain</button>${PUBLIC ? '' : `<button data-a="go" data-v="setup">${t('setup')}</button>`}<button data-a="lang" aria-label="${t('lang')}">${S.lang === 'en' ? 'ID' : 'EN'}</button>`;
   $('#foot').innerHTML = `Data: <a href="https://arena.rone.dev">Rone Arena API</a>, <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>. Game data © Moonton. <button class="btn" data-a="go" data-v="about">${t('about')}</button>`;
   app.innerHTML = V[S.view](); drawLines(); save(); if (top) scrollTo(0, 0);
 }
@@ -188,7 +190,7 @@ const get = f => fetch(f).then(r => { if (!r.ok) throw Error(f); return r.json()
 Promise.all([get('data.json'), get('setup.json')]).then(([d, s]) => {
   H = d; FILE_SETUP = Object.assign(emptySetup(), s); rebuild();
   const old = load();
-  if (old && V[old.view]) { S = { ...S, ...old, draft: { ...fresh(), ...old.draft } }; if (!TEXT[S.lang]) S.lang = 'en'; if (!RANKS.includes(S.rank)) S.rank = 'mythic'; S.setup = S.setup && cleanSetup(S.setup); const ok = x => x in E.bySlug; S.pref = S.pref.filter(ok); if (![...allBans(), ...allPicks()].every(ok)) S.draft = fresh(); if (S.view === 'plan' && allPicks().length < 10) S.view = 'home'; forMe = !D().me; rebuild(); }
+  if (old && V[old.view]) { S = { ...S, ...old, draft: { ...fresh(), ...old.draft } }; if (!TEXT[S.lang]) S.lang = 'en'; if (!RANKS.includes(S.rank)) S.rank = 'mythic'; S.setup = PUBLIC ? null : S.setup && cleanSetup(S.setup); if (PUBLIC && S.view === 'setup') S.view = 'home'; const ok = x => x in E.bySlug; S.pref = S.pref.filter(ok); if (![...allBans(), ...allPicks()].every(ok)) S.draft = fresh(); if (S.view === 'plan' && allPicks().length < 10) S.view = 'home'; forMe = !D().me; rebuild(); }
   render();
 }).catch(() => { app.innerHTML = `<h1>Draft Captain</h1><p>${t('loadFail')}</p>`; });
 }
