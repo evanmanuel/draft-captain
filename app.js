@@ -143,7 +143,7 @@ function drawLines() {
 function render(top) {
   document.documentElement.lang = S.lang;
   $('#top').innerHTML = `<button class="name" data-a="go" data-v="home" aria-label="MOBA Strategy"><i>${mi('shield')}</i>${S.view === 'home' ? '' : 'MOBA Strategy'}</button>${S.view === 'plan' ? `<button class="chip" data-a="go" data-v="picks"><span>${t('back')}</span></button><button class="chip new" data-a="start"><span>${t('reset')}</span></button>` : `${['bans', 'picks'].includes(S.view) ? `<span class="rank">${t(S.rank === 'glory' ? 'gloryShort' : S.rank)}</span>` : ''}${PUBLIC ? '' : `<button class="chip" data-a="go" data-v="setup"><span>${t('setup')}</span></button>`}<button class="chip" data-a="lang" aria-label="${t('lang')}"><span>${S.lang === 'en' ? 'ID' : 'EN'}</span></button>`}`;
-  $('#foot').innerHTML = `<p>Data from <a href="https://arena.rone.dev">Rone Arena API</a>. Game data © Moonton. Hero facts: <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>, CC BY-SA.</p><button class="btn" data-a="go" data-v="about">${t('about')}</button>`;
+  $('#foot').innerHTML = `<p>Data from <a href="https://arena.rone.dev">Rone Arena API</a>. Game data © Moonton. Hero facts: <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>, CC BY-SA.</p><button class="btn" data-a="go" data-v="about">${t('about')}</button><p class="legal">Unofficial project, not affiliated with or endorsed by Moonton. "Mobile Legends: Bang Bang" and all related marks and assets belong to their respective owners.</p>`;
   app.className = S.view; app.innerHTML = V[S.view](); drawLines(); save(); if (top) scrollTo(0, 0);
 }
 const setupCopy = () => JSON.parse(JSON.stringify(Object.assign(emptySetup(), S.setup || FILE_SETUP)));

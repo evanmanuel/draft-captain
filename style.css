@@ -46,7 +46,7 @@ input,select,textarea{border:1px solid var(--line);background:var(--low);border-
 label{display:grid;gap:4px;font-weight:600}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(hover:hover){.btn:not(.main):hover:enabled,.sug button:hover,.grid button:hover:enabled{background:var(--top)}.main:hover:enabled{background:var(--gold-text)}}
 @media(prefers-reduced-motion:no-preference){button{transition:background .12s ease-out}}
-#foot .btn{flex:none}@media(max-width:374px){.slot small{font-size:10px}}
+#foot{flex-wrap:wrap}#foot p:first-child{flex:1}#foot .btn{flex:none}#foot .legal{flex:none;width:100%}@media(max-width:374px){.slot small{font-size:10px}}
 #top .new span{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}@media(max-width:400px){.five button{font-size:11px}}
 /* The hero list is long, so Done stays at the bottom of the screen. */
 .dock{position:sticky;bottom:0;z-index:10;display:grid;padding-block:12px;background:var(--bg);border-top:1px solid var(--line)}
