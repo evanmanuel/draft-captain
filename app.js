@@ -125,7 +125,7 @@ function drawLines() {
 function render(top) {
   document.documentElement.lang = S.lang;
   $('#top').innerHTML = `<button class="name" data-a="go" data-v="home">Draft Captain</button>${PUBLIC ? '' : `<button data-a="go" data-v="setup">${t('setup')}</button>`}<button data-a="lang" aria-label="${t('lang')}">${S.lang === 'en' ? 'ID' : 'EN'}</button>`;
-  $('#foot').innerHTML = `Data: <a href="https://arena.rone.dev">Rone Arena API</a>, <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>. Game data © Moonton. <button class="btn" data-a="go" data-v="about">${t('about')}</button>`;
+  $('#foot').innerHTML = `Data from <a href="https://arena.rone.dev">Rone Arena API</a>. Game data © Moonton. Hero facts: <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>, CC BY-SA. <button class="btn" data-a="go" data-v="about">${t('about')}</button>`;
   app.innerHTML = V[S.view](); drawLines(); save(); if (top) scrollTo(0, 0);
 }
 const setupCopy = () => JSON.parse(JSON.stringify(Object.assign(emptySetup(), S.setup || FILE_SETUP)));
