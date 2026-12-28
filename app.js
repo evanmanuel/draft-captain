@@ -1,0 +1,194 @@
+{
+const { createEngine, emptySetup, pairKey, mateKey, RANKS, LANES, DEFAULT_BANS } = DraftEngine;
+const MEASURED = '27 Dec 2026', KEY = 'draft-captain-v1', ROLES = ['Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const fresh = () => ({ bans: { ours: [], theirs: [] }, picks: { ours: [], theirs: [] }, me: null, laneFix: {}, history: [] });
+let S = { view: 'home', lang: (navigator.language || '').startsWith('id') ? 'id' : 'en', rank: 'mythic', first: 'ours', lane: 'Flex', pref: [], setup: null, draft: fresh() };
+let H = [], E, FILE_SETUP = emptySetup(), side = 'ours', role = '', query = '', forMe = true, sel = null, target = null, msg = '';
+let edit = { kind: 'counter', a: 'layla', b: 'atlas' };
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode: the draft lasts until reload */ } };
+const t = (k, v = {}) => TEXT[S.lang][k].replace(/\{(\w+)\}/g, (_, x) => esc(v[x] ?? ''));
+const id = s => E.bySlug[s], hero = s => H[id(s)], nm = s => esc(hero(s).name), names = (a, n = 2) => a.slice(0, n).map(i => H[i].name).join(', ');
+const GLYPH = { Tank: 'M8 1l6 2v5c0 4-3 6-6 7-3-1-6-3-6-7V3z', Fighter: 'M12 1l3 3-7 7 2 2-1 1-2-2-3 3-3-3 3-3-2-2 1-1 2 2z', Assassin: 'M8 0l2 9H6zM4 10h8v2H9v4H7v-4H4z', Mage: 'M8 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', Marksman: 'M7 0h2v5H7zM7 11h2v5H7zM0 7h5v2H0zM11 7h5v2h-5zM7 7h2v2H7z', Support: 'M6 1h4v5h5v4h-5v5H6v-5H1V6h5z' };
+const icon = (s, g) => { const h = hero(s), w = h.name.replace(/[^A-Za-z ]/g, '').split(' ').filter(x => x && x !== 'and'); return `<span class="ic ${h.roles[0]}"${g !== undefined ? ` style="--g:${g}"` : ''} aria-hidden="true">${esc(w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 3))}<svg viewBox="0 0 16 16"><path d="${GLYPH[h.roles[0]]}"/></svg></span>`; };
+const rebuild = () => { E = createEngine(H, S.setup || FILE_SETUP); };
+const D = () => S.draft, ids = a => a.map(id), other = x => x === 'ours' ? 'theirs' : 'ours';
+const seg = (act, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button data-a="${act}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
+const green = i => `color-mix(in srgb, light-dark(#0b8a3c,#3ddc7a) ${100 - i * 9}%, var(--line))`;
+
+function mapArt(cls = 'bg') {
+  const trees = [[24, 36], [33, 28], [30, 46], [46, 30], [20, 74], [36, 72], [36, 84], [70, 74], [76, 84], [66, 54], [84, 36], [74, 20], [54, 18], [70, 34], [54, 66], [84, 78], [16, 22], [22, 16]];
+  return `<svg class="${cls}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#4fb3a0" d="M0 0h100v100H0z"/><path fill="#3f9f8e" d="M0 0h100L0 100z"/><path d="M-4-4Q30 40 50 50T104 104" fill="none" stroke="#2b7fb8" stroke-width="11"/><path d="M-4-4Q30 40 50 50T104 104" fill="none" stroke="#57b4e6" stroke-width="7"/>
+  <g fill="none" stroke="#2f8274" stroke-width="9" stroke-linejoin="round"><path d="M9 91V14q0-5 5-5h77"/><path d="M9 91h77q5 0 5-5V9"/><path d="M9 91L91 9"/></g><g fill="none" stroke="#f0dfb2" stroke-width="7" stroke-linejoin="round"><path d="M9 91V14q0-5 5-5h77"/><path d="M9 91h77q5 0 5-5V9"/><path d="M9 91L91 9"/></g>
+  ${trees.map(([x, y]) => `<ellipse cx="${x + 1}" cy="${y + 2}" rx="4.4" ry="2.6" fill="#2a7567"/><circle cx="${x}" cy="${y}" r="3.6" fill="#23876a"/><circle cx="${x - 1}" cy="${y - 1}" r="1.9" fill="#4bb487"/>`).join('')}
+  ${[[9, 62], [9, 78], [24, 76], [34, 66], [24, 91], [42, 91]].map(([x, y]) => tower(x, y, '#1c4fd6') + tower(y, x, '#c2410c')).join('')}
+  <circle cx="9" cy="91" r="8" fill="#173f9f"/><circle cx="9" cy="90" r="5" fill="#8fb0ff"/><circle cx="91" cy="9" r="8" fill="#8f2f08"/><circle cx="91" cy="8" r="5" fill="#ffb48a"/></svg>`;
+}
+const tower = (x, y, c) => `<path d="M${x - 2} ${y + 2}l.6-5h2.8l.6 5z" fill="${c}"/><circle cx="${x}" cy="${y - 3}" r="1.7" fill="#fff"/>`;
+
+/* shared pieces */
+const slotRow = (kind, who, n) => { const a = D()[kind][who]; return `<section class="team ${who} ${kind === 'bans' ? 'ban' : ''}"><h3>${t(who)}</h3><div class="slots">${Array.from({ length: n }, (_, i) => { const s = a[i], on = kind === 'bans' ? who === side && i === a.length : (target ? target === who : turn() === who) && i === a.length; return `<button class="slot ${s ? 'full' : ''} ${on ? 'on' : ''}" data-a="slot" data-v="${kind}:${who}:${i}" aria-label="${s ? nm(s) : t(who) + ' ' + (i + 1)}">${s ? icon(s) + `<span>${nm(s)}</span>` : i + 1}</button>`; }).join('')}</div></section>`; };
+const heroGrid = (act, off, on = []) => `<section class="stack"><input id="q" type="search" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(query)}"><div class="chips">${['', ...ROLES].map(r => `<button data-a="role" data-v="${r}" aria-pressed="${r === role}">${r || t('all')}</button>`).join('')}</div><div id="grid" class="grid" data-act="${act}">${gridItems(act, off, on)}</div></section>`;
+const gridItems = (act, off, on = []) => H.filter(h => (!role || h.roles.includes(role)) && h.name.toLowerCase().includes(query.trim().toLowerCase())).map(h => `<button data-a="${act}" data-v="${h.slug}" ${off(h.slug) ? 'disabled' : ''} ${act === 'pref' ? `aria-pressed="${on.includes(h.slug)}"` : ''}>${icon(h.slug)}<span>${esc(h.name)}</span></button>`).join('') || `<p class="dim" style="grid-column:1/-1">${t('noHero')}</p>`;
+const allBans = () => [...D().bans.ours, ...D().bans.theirs], allPicks = () => [...D().picks.ours, ...D().picks.theirs];
+const nBans = () => E.bansPerTeam(S.rank);
+function turn() { const p = D().picks, done = p.ours.length + p.theirs.length; if (done >= 10) return null; const w = E.pickTurns(S.first)[done]; return p[w].length < 5 ? w : other(w); }
+const pickSide = () => target && D().picks[target].length < 5 ? target : turn();
+const suggestion = (list, why) => `<div class="sug">${list.map((x, i) => { const s = H[x.id].slug; return `<button data-a="take" data-v="${s}">${icon(s, green(i))}<span><b>${nm(s)}</b><small>${why(x)}</small></span></button>`; }).join('')}</div>`;
+function whyPick(x) {
+  const r = [];
+  if (x.beats.length) r.push(t('rBeats', { x: names(x.beats.map(f => f.id)) }));
+  if (x.pairs.length && (x.usesTeam || !r.length)) r.push(t('rPairs', { x: names(x.pairs.map(f => f.id)) }));
+  if (!D().picks.theirs.length && x.closed >= 0.5 && allBans().length) r.push(t('rOpen'));
+  if (!r.length) r.push(t('rWin', { n: E.win(S.rank, x.id).toFixed(1) }));
+  if (x.losesTo.length) r.push(t('rRisk', { x: names(x.losesTo.map(f => f.id), 1) }));
+  return r.slice(0, 2).join('. ') + (r.length > 2 ? '. ' + r[2] : '');
+}
+
+/* views */
+const V = {
+  home: () => `<section class="cover">${mapArt()}<div><h1>Draft Captain</h1><p>${t('tagline')}</p></div></section>
+    <section class="stack"><h3>${t('rank')}</h3>${seg('rank', RANKS.map(r => [r, t(r)]), S.rank)}</section>
+    <section class="stack"><h3>${t('firstPick')}</h3>${seg('first', [['ours', t('oursFirst')], ['theirs', t('theirsFirst')]], S.first)}</section>
+    <section class="stack"><div class="row between"><h3>${t('profile')}</h3><button class="btn" data-a="go" data-v="profile">${t('edit')}</button></div><p>${t('lane')}: <b>${S.lane === 'Flex' ? t('flex') : S.lane}</b></p><p>${t('pref')}: <b>${S.pref.length ? S.pref.map(nm).join(', ') : t('none')}</b></p></section>
+    <div class="row">${allBans().length + allPicks().length ? `<button class="btn wide" data-a="resume">${t('resume')}</button>` : ''}<button class="btn main wide" data-a="start">${t('start')}</button></div>`,
+  profile: () => `<h2>${t('profile')}</h2><section class="stack"><h3>${t('lane')}</h3>${seg('lane', [['Flex', t('flex')], ...LANES.map(l => [l, l])], S.lane)}</section><section class="stack"><h3>${t('pref')}</h3><p class="dim">${t('prefHint')}</p></section>${heroGrid('pref', () => false, S.pref)}<button class="btn main" data-a="go" data-v="home">${t('done')}</button>`,
+  bans: () => {
+    const n = nBans(), b = D().bans, full = b.ours.length >= n && b.theirs.length >= n;
+    return `<div class="row between"><h2>${t('bans')}</h2><span class="dim">${t(S.rank)}</span></div>${slotRow('bans', 'ours', n)}${slotRow('bans', 'theirs', n)}
+    <div class="row"><button class="btn" data-a="undo" ${D().history.length ? '' : 'disabled'}>${t('undo')}</button><button class="btn main wide" data-a="go" data-v="picks">${t('toPicks')}</button></div>
+    ${full ? `<p class="turn">${t('bansFull')}</p>` : `${seg('side', [['ours', t('ours')], ['theirs', t('theirs')]], side)}<section class="stack"><h3>${t('banSuggest')}</h3><p class="dim">${t('stronger')}</p>${suggestion(E.suggestBans(S.rank, { banned: ids(allBans()), enemyFirst: S.first === 'theirs' }), x => t('rPopular', { n: x.win.toFixed(1) }))}</section>${heroGrid('take', s => b[side].includes(s))}`}`;
+  },
+  picks: () => {
+    const p = D().picks, w = pickSide(), left = 10 - allPicks().length, miss = E.missingLanes(ids(p.ours), fixes('ours')), me = forMe && !D().me;
+    const sug = w === 'ours' && E.suggestPicks(S.rank, { ours: ids(p.ours), theirs: ids(p.theirs), banned: ids(allBans()), mode: me ? 'me' : 'team', lane: S.lane, preferred: S.pref });
+    return `<div class="row between"><h2>${t('picks')}</h2><span class="dim">${t(S.rank)}</span></div>${slotRow('picks', 'ours', 5)}${slotRow('picks', 'theirs', 5)}<p class="dim">${miss.length ? t('needs', { x: miss.join(', ') }) : t('needsNone')}</p>
+    <div class="row"><button class="btn" data-a="go" data-v="bans">${t('bans')}</button><button class="btn" data-a="undo" ${D().history.length ? '' : 'disabled'}>${t('undo')}</button><button class="btn main wide" data-a="confirm" ${left ? 'disabled' : ''}>${left ? t('left', { n: left }) : t('confirm')}</button></div>
+    <p class="turn ${w === 'theirs' ? 't' : ''}" role="status">${w ? t(w === 'ours' ? 'turnOurs' : 'turnTheirs') : t('picksFull')}</p>
+    ${w === 'ours' ? `${D().me ? '' : seg('forme', [['1', t('mePick')], ['', t('matePick')]], forMe ? '1' : '')}<section class="stack"><h3>${t(me ? 'pickMe' : 'pickTeam')}</h3><p class="dim">${t('stronger')}</p>${suggestion(sug, whyPick)}</section>` : w ? `<h3>${t('enemyTurn')}</h3>` : ''}
+    ${w ? heroGrid('take', s => allBans().includes(s) || allPicks().includes(s)) : ''}`;
+  },
+  plan: () => {
+    const p = D().picks, L = lanes();
+    return `<div class="row between"><h2>${t('plan')}</h2><div class="row"><button class="btn" data-a="go" data-v="picks">${t('back')}</button><button class="btn" data-a="start">${t('reset')}</button></div></div>
+    <section class="stack"><div class="map" id="map">${mapArt()}${['ours', 'theirs'].flatMap(w => p[w].map(s => { const [x, y] = spot(w, L[id(s)]); return `<button class="tok ${w} ${s === sel ? 'sel' : ''}" data-tok="${s}" data-w="${w}" style="left:${x}%;top:${y}%" aria-label="${nm(s)}, ${L[id(s)]}">${icon(s)}<span>${nm(s)}</span></button>`; })).join('')}</div><p class="dim">${t('mapHint')}</p></section>
+    <section class="stack"><p class="dim">${t('fightHint')}</p><div class="fight">${five('theirs')}<svg class="lines" id="lines" role="img" aria-label="${t('good')} / ${t('bad')}"></svg>${five('ours')}</div>${sel ? `<p class="dim"><span class="g">${t('good')}</span> · <span class="b">${t('bad')}</span> · ${t('even')}. ${t('dashed')}.</p>` : ''}</section>${sel ? detail(L) : ''}`;
+  },
+  setup: () => {
+    const c = S.setup || FILE_SETUP, k = edit.kind, key = k === 'hero' ? edit.a : k === 'counter' ? pairKey(edit.a, edit.b) : mateKey(edit.a, edit.b), v = c[k][key] || 0, base = createEngine(H), a = id(edit.a), b = id(edit.b);
+    const m = k === 'hero' ? { score: E.win(S.rank, a), real: true } : k === 'counter' ? base.matchup(S.rank, a, b) : base.synergy(S.rank, a, b), opts = x => H.map(h => `<option value="${h.slug}" ${h.slug === x ? 'selected' : ''}>${esc(h.name)}</option>`).join(''), f = n => (n > 0 && k !== 'hero' ? '+' : '') + n.toFixed(1) + (k === 'hero' ? '%' : ''), sc = m.real ? m.score : 0;
+    const list = ['hero', 'counter', 'mate'].flatMap(q => Object.entries(c[q]).filter(e => e[1]).map(([z, n]) => `<div class="item"><span>${z.split(/[>+]/).map(nm).join(q === 'counter' ? ' › ' : ' + ')} <b class="${n > 0 ? 'g' : 'b'}">${n > 0 ? '+' : ''}${n}</b></span><button class="btn" data-a="drop" data-v="${q}|${z}">${t('resetOne')}</button></div>`)).join('');
+    return `<h2>${t('setup')}</h2><p>${t('setupIntro')}</p>${seg('kind', [['counter', t('sCounter')], ['mate', t('sMate')], ['hero', t('sHero')]], k)}
+    <section class="stack"><div class="${k === 'hero' ? '' : 'two'}"><label>${t('heroA')}<select id="ea">${opts(edit.a)}</select></label>${k === 'hero' ? '' : `<label>${t(k === 'counter' ? 'against' : 'withH')}<select id="eb">${opts(edit.b)}</select></label>`}</div>${seg('rank', RANKS.map(r => [r, t(r)]), S.rank)}
+    <p>${t('source', { r: TEXT[S.lang][S.rank] })}: <b>${m.real ? f(m.score) : t('noScore')}</b></p><div class="row between"><b>${t('change')}</b><div class="step"><button data-a="adj" data-v="-0.5" aria-label="-0.5">−</button><b>${v > 0 ? '+' : ''}${v}</b><button data-a="adj" data-v="0.5" aria-label="+0.5">+</button></div></div><p>${t('result')}: <b>${f(sc + v - (k === 'counter' ? c.counter[pairKey(edit.b, edit.a)] || 0 : 0))}</b></p>${k === 'counter' ? `<p class="dim">${t('better', { a: hero(edit.a).name, b: hero(edit.b).name })}</p>` : ''}</section>
+    <section class="box"><h3>${t('sBans')}</h3>${RANKS.map(r => `<div class="row between"><span>${t(r)}</span><div class="step"><button data-a="bn" data-v="${r}|-1" aria-label="${t(r)} -1">−</button><b>${E.bansPerTeam(r)}</b><button data-a="bn" data-v="${r}|1" aria-label="${t(r)} +1">+</button></div></div>`).join('')}</section>
+    <section class="box"><h3>${t('changes')}</h3>${list || `<p class="dim">${t('noChanges')}</p>`}<div class="row"><button class="btn main" data-a="copy">${t('copy')}</button><button class="btn" data-a="wipe">${t('resetAll')}</button></div><label>${t('paste')}<textarea id="imp"></textarea></label><div class="row"><button class="btn" data-a="import">${t('apply')}</button><span role="status">${msg}</span></div></section>`;
+  },
+  about: () => `<h2>${t('about')}</h2>${TEXT[S.lang].aboutText.map(x => `<p>${esc(x.replace('{d}', MEASURED))}</p>`).join('')}`
+};
+const fixes = w => Object.fromEntries(D().picks[w].filter(s => D().laneFix[s]).map(s => [id(s), D().laneFix[s]]));
+function lanes() {
+  const f = w => { const x = fixes(w), m = D().me; if (w === 'ours' && m && S.lane !== 'Flex' && !Object.keys(x).length && hero(m).lanes.includes(S.lane)) x[id(m)] = S.lane; return x; };
+  return { ...E.assignLanes(ids(D().picks.ours), f('ours')), ...E.assignLanes(ids(D().picks.theirs), f('theirs')) };
+}
+const SPOT = { Exp: [10, 40], Jungle: [22, 61], Mid: [43, 59], Roam: [45, 80], Gold: [68, 87] };
+const spot = (w, l) => w === 'ours' ? SPOT[l] : [SPOT[l][1], SPOT[l][0]];
+const five = w => `<div class="five ${w}">${D().picks[w].map(s => `<button data-a="sel" data-v="${s}" aria-pressed="${s === sel}">${icon(s)}<span>${nm(s)}</span></button>`).join('')}</div>`;
+const sideOf = s => D().picks.ours.includes(s) ? 'ours' : 'theirs';
+function detail(L) {
+  const p = D().picks, w = sideOf(sel), me = id(sel), laneSel = `<label>${t('laneOf')}<select id="ln">${LANES.map(l => `<option ${L[me] === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  const head = x => `<section class="stack" id="detail"><div class="row between"><div class="row">${icon(sel)}<h2>${x}</h2></div>${laneSel}</div>`;
+  if (w === 'theirs') {
+    const f = ids(p.ours).map(o => ({ o, ...E.matchup(S.rank, o, me) })).sort((a, b) => b.score - a.score), best = f.filter(x => x.score >= E.EVEN), worst = f.filter(x => x.score <= -E.EVEN).reverse();
+    return head(t('beat', { x: hero(sel).name })) + `<p>${best.length ? t('bestAnswer', { x: names(best.map(x => x.o)) }) : t('noAnswer')}</p>${worst.length ? `<p>${t('keepAway', { x: names(worst.map(x => x.o)) })}</p>` : ''}</section>`;
+  }
+  const g = E.plan(S.rank, me, L, ids(p.ours), ids(p.theirs)), N = i => i === undefined ? '' : H[i].name, v = { r: N(g.rival), k: N(g.kill.id), c: N(g.carry), d: names(g.divers) }, lk = { ...v, k: N(g.lateKill.id) };
+  const early = g.lane === 'Roam' ? (g.guard ? 'protect' : 'gankR') : g.lane === 'Jungle' ? 'gank' : g.face >= E.EVEN ? 'tower' : g.face <= -E.EVEN ? 'safe' : 'farm', mid = g.guard ? 'protect' : g.push ? 'tower' : 'turtle', late = g.guard ? 'protect' : g.lane === 'Gold' ? 'behind' : hero(sel).spec.includes('Push') ? 'tower' : 'lord';
+  const ph = (n, goal, text, k) => `<div class="phase"><h3>${t(n)}</h3><div><b>${t('g_' + goal.replace('gankR', 'gank'), { x: v.c })}</b><p>${text}</p><p class="g">${t('killFirst', { x: k })}</p></div></div>`;
+  const ek = ['tower', 'farm'].includes(early) ? v.r : v.k;
+  return head(nm(sel)) + (g.avoid ? `<p class="b">${t('careful', { x: N(g.avoid.id) })}</p>` : '') + ph('early', early, t('e_' + early, v), ek) + ph('mid', mid, t('m_' + mid, v), v.k) + ph('late', late, t('l_' + late, lk), lk.k) +
+    `<h3 style="margin-top:10px">${t('items')}</h3><div>${g.items.core.map(x => `<div class="item"><b>${esc(x)}</b><small>${t('popular')}</small></div>`).join('')}${g.items.add.map(x => `<div class="item"><b>${esc(x.name)}</b><small>${t('w_' + x.why, { x: x.about ? names(x.about) : '' })}</small></div>`).join('')}</div></section>`;
+}
+function drawLines() {
+  const svg = $('#lines'); if (!svg || !sel) return;
+  const W = svg.clientWidth, hh = 110, x = i => W * (i + .5) / 5, w = sideOf(sel), mine = D().picks[w].indexOf(sel);
+  svg.innerHTML = D().picks[other(w)].map((o, i) => {
+    const m = w === 'ours' ? E.matchup(S.rank, id(sel), id(o)) : E.matchup(S.rank, id(o), id(sel)), even = Math.abs(m.score) < E.EVEN, a = w === 'ours' ? [mine, i] : [i, mine];
+    return `<line data-real="${m.real}" data-score="${m.score.toFixed(2)}" x1="${x(a[0])}" y1="${hh - 4}" x2="${x(a[1])}" y2="4" stroke="var(--${even ? 'dim' : m.score > 0 ? 'good' : 'bad'})" stroke-width="${even ? 2 : Math.min(8, 3 + Math.abs(m.score))}" stroke-linecap="round" ${m.real ? '' : 'stroke-dasharray="7 9"'}/>`;
+  }).join('');
+}
+
+function render(top) {
+  document.documentElement.lang = S.lang;
+  $('#top').innerHTML = `<button class="name" data-a="go" data-v="home">Draft Captain</button><button data-a="go" data-v="setup">${t('setup')}</button><button data-a="lang" aria-label="${t('lang')}">${S.lang === 'en' ? 'ID' : 'EN'}</button>`;
+  $('#foot').innerHTML = `Data: <a href="https://arena.rone.dev">Rone Arena API</a>, <a href="https://mobilelegends.fandom.com">Mobile Legends wiki</a>. Game data © Moonton. <button class="btn" data-a="go" data-v="about">${t('about')}</button>`;
+  app.innerHTML = V[S.view](); drawLines(); save(); if (top) scrollTo(0, 0);
+}
+const setupCopy = () => JSON.parse(JSON.stringify(Object.assign(emptySetup(), S.setup || FILE_SETUP)));
+const changeSetup = f => { const c = setupCopy(); f(c); S.setup = c; rebuild(); };
+const setAdj = (k, key, n) => changeSetup(c => { if (n) c[k][key] = n; else delete c[k][key]; });
+// Accept only the shape this page writes: known heroes, numbers in range.
+function cleanSetup(raw) {
+  const out = emptySetup(), num = (n, lo, hi) => typeof n === 'number' && n >= lo && n <= hi;
+  if (!raw || typeof raw !== 'object' || !['hero', 'counter', 'mate', 'bans'].every(k => raw[k] && typeof raw[k] === 'object')) return null;
+  for (const [k, sep] of [['hero', null], ['counter', '>'], ['mate', '+']]) for (const [z, n] of Object.entries(raw[k])) { const p = sep ? z.split(sep) : [z]; if (p.length !== (sep ? 2 : 1) || !p.every(s => Object.hasOwn(E.bySlug, s)) || !num(n, -20, 20)) return null; out[k][z] = n; }
+  for (const [r, n] of Object.entries(raw.bans)) { if (!RANKS.includes(r) || !Number.isInteger(n) || !num(n, 0, 5)) return null; out.bans[r] = n; }
+  return out;
+}
+const trimBans = () => { for (const w of ['ours', 'theirs']) D().bans[w].length = Math.min(D().bans[w].length, nBans()); };
+const forget = s => { delete D().laneFix[s]; if (D().me === s) D().me = null; };
+const A = {
+  go(v) { S.view = v; sel = null; msg = ''; query = ''; role = ''; target = null; return true; },
+  lang() { S.lang = S.lang === 'en' ? 'id' : 'en'; }, rank(v) { S.rank = v; trimBans(); }, first(v) { S.first = v; }, lane(v) { S.lane = v; }, side(v) { side = v; }, role(v) { role = v; }, forme(v) { forMe = !!v; }, kind(v) { edit.kind = v; }, sel(v) { sel = sel === v ? null : v; },
+  pref(v) { S.pref = S.pref.includes(v) ? S.pref.filter(x => x !== v) : [...S.pref, v]; },
+  start() { S.draft = fresh(); side = 'ours'; forMe = true; return A.go(nBans() ? 'bans' : 'picks'); },
+  resume() { return A.go(allPicks().length === 10 ? 'plan' : allPicks().length ? 'picks' : 'bans'); },
+  take(v) {
+    if (S.view === 'bans') { const b = D().bans; if (b[side].length >= nBans() || b[side].includes(v)) return; b[side].push(v); D().history.push(['bans', side, v]); if (b[side].length >= nBans() && b[other(side)].length < nBans()) side = other(side); }
+    else { const w = pickSide(); if (!w || allPicks().includes(v) || allBans().includes(v)) return; D().picks[w].push(v); D().history.push(['picks', w, v]); if (w === 'ours' && forMe && !D().me) { D().me = v; forMe = false; } target = null; }
+    query = '';
+  },
+  slot(v) { const [k, w, i] = v.split(':'), a = D()[k][w], s = a[i]; if (s) { a.splice(i, 1); if (k === 'picks') { if (D().me === s) forMe = true; forget(s); target = w; } else side = w; D().history = D().history.filter(h => !(h[0] === k && h[1] === w && h[2] === s)); } else if (k === 'bans') side = w; else target = w; },
+  undo() { const h = D().history.pop(); if (!h) return; const [k, w, s] = h; D()[k][w] = D()[k][w].filter(x => x !== s); if (k === 'picks') { if (D().me === s) forMe = true; forget(s); } else side = w; S.view = k; },
+  confirm() { return allPicks().length === 10 && A.go('plan'); },
+  adj(v) { const k = edit.kind, key = k === 'hero' ? edit.a : k === 'counter' ? pairKey(edit.a, edit.b) : mateKey(edit.a, edit.b); if (k !== 'hero' && edit.a === edit.b) return; setAdj(k, key, Math.max(-20, Math.min(20, ((S.setup || FILE_SETUP)[k][key] || 0) + +v))); },
+  drop(v) { const [k, key] = v.split('|'); setAdj(k, key, 0); },
+  bn(v) { const [r, d] = v.split('|'), n = Math.max(0, Math.min(5, E.bansPerTeam(r) + +d)); changeSetup(c => { if (n === DEFAULT_BANS[r]) delete c.bans[r]; else c.bans[r] = n; }); trimBans(); },
+  wipe() { S.setup = null; rebuild(); trimBans(); msg = ''; },
+  async copy() { const x = JSON.stringify(setupCopy()); try { await navigator.clipboard.writeText(x); msg = t('copied'); render(); } catch { msg = ''; render(); const i = $('#imp'); i.value = x; i.select(); } },
+  import() { let c = null; try { c = cleanSetup(JSON.parse($('#imp').value)); } catch { /* not JSON */ } if (c) { S.setup = c; rebuild(); trimBans(); } msg = t(c ? 'applied' : 'badPaste'); }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const r = A[b.dataset.a](b.dataset.v); if (r instanceof Promise) return;
+  const { a, v } = b.dataset; render(r === true);
+  if (r !== true) [...document.querySelectorAll('[data-a]')].find(x => x.dataset.a === a && x.dataset.v === v)?.focus({ preventScroll: true });
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'q') return; query = e.target.value; const g = $('#grid'), act = g.dataset.act;
+  g.innerHTML = gridItems(act, act === 'pref' ? () => false : S.view === 'bans' ? s => D().bans[side].includes(s) : s => allBans().includes(s) || allPicks().includes(s), S.pref);
+});
+document.addEventListener('change', e => {
+  const i = e.target.id, v = e.target.value;
+  if (i === 'ea') edit.a = v; else if (i === 'eb') edit.b = v; else if (i === 'ln') setLane(sel, v); else return;
+  render(); $('#' + i)?.focus({ preventScroll: true });
+});
+function setLane(s, lane) { const w = sideOf(s), L = lanes(), old = L[id(s)]; for (const x of D().picks[w]) D().laneFix[x] = L[id(x)]; const o = D().picks[w].find(x => L[id(x)] === lane); if (o) D().laneFix[o] = old; D().laneFix[s] = lane; }
+let drag = null;
+document.addEventListener('pointerdown', e => { const k = e.target.closest('[data-tok]'); if (!k) return; drag = { k, x: e.clientX, y: e.clientY, moved: false }; k.setPointerCapture(e.pointerId); });
+document.addEventListener('pointermove', e => { if (!drag) return; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true; if (!drag.moved) return; const r = $('#map').getBoundingClientRect(), c = n => Math.max(5, Math.min(95, n)); drag.px = c((e.clientX - r.left) / r.width * 100); drag.py = c((e.clientY - r.top) / r.height * 100); drag.k.style.left = drag.px + '%'; drag.k.style.top = drag.py + '%'; });
+document.addEventListener('pointerup', () => { if (!drag) return; const { k, moved, px, py } = drag, s = k.dataset.tok, w = k.dataset.w; drag = null; if (moved) setLane(s, LANES.map(l => [l, Math.hypot(spot(w, l)[0] - px, spot(w, l)[1] - py)]).sort((a, b) => a[1] - b[1])[0][0]); else sel = sel === s ? null : s; render(); });
+document.addEventListener('pointercancel', () => { if (drag) { drag = null; render(); } });
+document.addEventListener('keydown', e => { const k = e.target.closest?.('[data-tok]'); if (k && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sel = sel === k.dataset.tok ? null : k.dataset.tok; render(); } });
+addEventListener('resize', drawLines);
+
+const get = f => fetch(f).then(r => { if (!r.ok) throw Error(f); return r.json(); });
+Promise.all([get('data.json'), get('setup.json')]).then(([d, s]) => {
+  H = d; FILE_SETUP = Object.assign(emptySetup(), s); rebuild();
+  const old = load();
+  if (old && V[old.view]) { S = { ...S, ...old, draft: { ...fresh(), ...old.draft } }; if (!TEXT[S.lang]) S.lang = 'en'; if (!RANKS.includes(S.rank)) S.rank = 'mythic'; S.setup = S.setup && cleanSetup(S.setup); const ok = x => x in E.bySlug; S.pref = S.pref.filter(ok); if (![...allBans(), ...allPicks()].every(ok)) S.draft = fresh(); if (S.view === 'plan' && allPicks().length < 10) S.view = 'home'; forMe = !D().me; rebuild(); }
+  render();
+}).catch(() => { app.innerHTML = `<h1>Draft Captain</h1><p>${t('loadFail')}</p>`; });
+}
