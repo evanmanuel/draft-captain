@@ -57,7 +57,7 @@ function whyPick(x) {
 const V = {
   home: () => `<section class="cover">${mapArt()}<div><h1>Draft Captain</h1><p>${t('tagline')}</p></div></section>
     <section class="stack"><h3>${t('rank')}</h3>${seg('rank', RANKS.map(r => [r, t(r)]), S.rank)}</section>
-    <section class="stack"><h3>${t('firstPick')}</h3>${seg('first', [['ours', t('oursFirst')], ['theirs', t('theirsFirst')]], S.first)}</section>
+    <section class="stack"><h3>${t('firstPick')}</h3>${seg('first', [['ours', t('oursFirst')], ['theirs', t('theirsFirst')]], S.first)}<p class="dim">${t('firstHint')}</p></section>
     <section class="stack"><div class="row between"><h3>${t('profile')}</h3><button class="btn" data-a="go" data-v="profile">${t('edit')}</button></div><p>${t('lane')}: <b>${S.lane === 'Flex' ? t('flex') : LANE_NAME[S.lane]}</b></p><p>${t('pref')}: <b>${S.pref.length ? S.pref.map(nm).join(', ') : t('none')}</b></p></section>
     <div class="row">${allBans().length + allPicks().length ? `<button class="btn wide" data-a="resume">${t('resume')}</button>` : ''}<button class="btn main wide" data-a="start">${t('start')}</button></div>`,
   profile: () => `<h2>${t('profile')}</h2><section class="stack"><h3>${t('lane')}</h3>${seg('lane', [['Flex', t('flex')], ...SLOTS.map(l => [l, LANE_NAME[l]])], S.lane)}</section><section class="stack"><h3>${t('pref')}</h3><p class="dim">${t('prefHint')}</p></section>${heroGrid('pref', () => false, S.pref)}<button class="btn main" data-a="go" data-v="home">${t('done')}</button>`,
@@ -72,7 +72,7 @@ const V = {
     const sug = w === 'ours' && E.suggestPicks(S.rank, { ours: ids(p.ours), theirs: ids(p.theirs), banned: ids(allBans()), mode: me ? 'me' : 'team', lane: S.lane, preferred: S.pref, only: targetLane, fixed: fixes('ours') });
     return `<div class="row between"><h2>${t('picks')}</h2><span class="dim">${t(S.rank)}</span></div>${pickRow('ours')}${pickRow('theirs')}<p class="dim">${miss.length ? t('needs', { x: miss.map(l => LANE_NAME[l]).join(', ') }) : t('needsNone')}</p>
     <div class="row"><button class="btn" data-a="go" data-v="bans">${t('bans')}</button><button class="btn" data-a="undo" ${D().history.length ? '' : 'disabled'}>${t('undo')}</button><button class="btn main wide" data-a="confirm" ${left ? 'disabled' : ''}>${left ? t('left', { n: left }) : t('confirm')}</button></div>
-    <p class="turn ${w === 'theirs' ? 't' : ''}" role="status">${w ? t(w === 'ours' ? 'turnOurs' : 'turnTheirs') + (targetLane ? ': ' + LANE_NAME[targetLane] : '') : t('picksFull')}</p>
+    ${w ? `<section class="stack"><h3 id="now" role="status">${t('nowPicks')}${targetLane ? ' ' + LANE_NAME[targetLane] : ''}</h3><div class="seg who">${['ours', 'theirs'].map(x => `<button class="${x}" data-a="now" data-v="${x}" aria-pressed="${x === w}" ${p[x].length > 4 ? 'disabled' : ''}>${t(x)}</button>`).join('')}</div></section>` : `<p class="turn" role="status">${t('picksFull')}</p>`}
     ${w === 'ours' ? `${D().me ? '' : seg('forme', [['1', t('mePick')], ['', t('matePick')]], forMe ? '1' : '')}<section class="stack"><h3>${t(me ? 'pickMe' : 'pickTeam')}</h3><p class="dim">${t('stronger')}</p>${suggestion(sug, whyPick)}</section>` : w ? `<h3>${t('enemyTurn')}</h3>` : ''}
     ${w ? heroGrid('take', s => allBans().includes(s) || allPicks().includes(s)) : ''}`;
   },
@@ -163,6 +163,8 @@ const A = {
     if (s) { a.splice(a.indexOf(s), 1); if (L) { if (D().me === s) forMe = true; forget(s); } D().history = D().history.filter(h => !(h[0] === k && h[1] === w && h[2] === s)); }
     if (!L) side = w; else { const again = !s && target === w && targetLane === i; target = again ? null : w; targetLane = again ? null : i; }
   },
+  // Changing whose turn it is means the first-pick team was wrong, so the rest of the order follows.
+  now(v) { target = targetLane = null; if (turn() !== v) S.first = other(S.first); },
   undo() { const h = D().history.pop(); if (!h) return; target = targetLane = null; const [k, w, s] = h; D()[k][w] = D()[k][w].filter(x => x !== s); if (k === 'picks') { if (D().me === s) forMe = true; forget(s); } else side = w; S.view = k; },
   confirm() { return allPicks().length === 10 && A.go('plan'); },
   adj(v) { const k = edit.kind, key = k === 'hero' ? edit.a : k === 'counter' ? pairKey(edit.a, edit.b) : mateKey(edit.a, edit.b); if (k !== 'hero' && edit.a === edit.b) return; setAdj(k, key, Math.max(-20, Math.min(20, ((S.setup || FILE_SETUP)[k][key] || 0) + +v))); },
